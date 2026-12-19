@@ -286,6 +286,9 @@ export function App() {
   }, []);
 
   const hasEnabledProvider = providersState.providers.some((p) => p.enabled);
+  const hasVisionProvider = providersState.providers.some(
+    (p) => p.enabled && p.capabilities.includes('vision'),
+  );
   const activeSkills = skillsSnapshot.skills
     .filter((s) => s.active)
     .map((s) => ({ id: s.id, name: s.name }));
@@ -327,6 +330,7 @@ export function App() {
             editorContext={editorContext}
             fileSuggestions={fileSuggestions}
             hasProvider={hasEnabledProvider}
+            hasVisionProvider={hasVisionProvider}
             activeProviderLabel={status?.activeProviderLabel ?? null}
             activeModel={status?.activeModel ?? null}
             memoryActive={!memorySnapshot.paused}
@@ -337,8 +341,8 @@ export function App() {
             onNewSession={() => postToHost({ type: 'chat:newSession' })}
             onSelectSession={(sessionId) => postToHost({ type: 'chat:selectSession', sessionId })}
             onDeleteSession={(sessionId) => postToHost({ type: 'chat:deleteSession', sessionId })}
-            onSend={(content, includeSelection) =>
-              postToHost({ type: 'chat:send', content, includeSelection })
+            onSend={(content, includeSelection, attachments) =>
+              postToHost({ type: 'chat:send', content, includeSelection, attachments })
             }
             onStop={() => postToHost({ type: 'chat:stop' })}
             onSearchFiles={(query) => postToHost({ type: 'chat:searchFiles', query })}

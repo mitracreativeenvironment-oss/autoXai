@@ -118,6 +118,13 @@ export function classifyHttpError(
   }
 
   if (statusCode === 400) {
+    if (/(image|vision|multimodal|unsupported.*media|does not support.*image)/i.test(lower)) {
+      return makeError(
+        'bad_request',
+        `Model ini tidak mendukung input gambar/vision (400): ${detail}`,
+        { statusCode, retryable: true, cooldownMs: 0 },
+      );
+    }
     return makeError('bad_request', `Permintaan ditolak (400): ${detail}`, {
       statusCode,
       retryable: false,

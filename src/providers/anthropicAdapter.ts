@@ -98,10 +98,28 @@ export class AnthropicAdapter implements ProviderAdapter {
 
     const messages = options.messages
       .filter((m) => m.role !== 'system')
-      .map((m) => ({
-        role: m.role === 'assistant' ? 'assistant' : 'user',
-        content: m.content,
-      }));
+      .map((m) => {
+        if (!m.images || m.images.length === 0) {
+          return {
+            role: m.role === 'assistant' ? 'assistant' : 'user',
+            content: m.content,
+          };
+        }
+        return {
+          role: m.role === 'assistant' ? 'assistant' : 'user',
+          content: [
+            ...m.images.map((img) => ({
+              type: 'image',
+              source: {
+                type: 'base64',
+                media_type: img.mimeType,
+                data: img.dataBase64,
+              },
+            })),
+            ...(m.content ? [{ type: 'text', text: m.content }] : []),
+          ],
+        };
+      });
 
     const payload: Record<string, unknown> = {
       model,

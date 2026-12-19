@@ -123,10 +123,26 @@ export class GeminiAdapter implements ProviderAdapter {
 
     const contents = options.messages
       .filter((m) => m.role !== 'system')
-      .map((m) => ({
-        role: m.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: m.content }],
-      }));
+      .map((m) => {
+        const parts: Array<Record<string, unknown>> = [];
+        if (m.content) {
+          parts.push({ text: m.content });
+        }
+        if (m.images && m.images.length > 0) {
+          for (const img of m.images) {
+            parts.push({
+              inlineData: {
+                mimeType: img.mimeType,
+                data: img.dataBase64,
+              },
+            });
+          }
+        }
+        return {
+          role: m.role === 'assistant' ? 'model' : 'user',
+          parts,
+        };
+      });
 
     const payload: Record<string, unknown> = { contents };
     if (systemTexts.length > 0) {

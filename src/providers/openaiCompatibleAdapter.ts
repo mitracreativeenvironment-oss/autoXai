@@ -126,6 +126,22 @@ export class OpenAiCompatibleAdapter implements ProviderAdapter {
       throw new Error(`Model default belum diatur untuk provider "${profile.label}".`);
     }
 
+    const formattedMessages = options.messages.map((m) => {
+      if (!m.images || m.images.length === 0) {
+        return { role: m.role, content: m.content };
+      }
+      return {
+        role: m.role,
+        content: [
+          ...(m.content ? [{ type: 'text', text: m.content }] : []),
+          ...m.images.map((img) => ({
+            type: 'image_url',
+            image_url: { url: `data:${img.mimeType};base64,${img.dataBase64}` },
+          })),
+        ],
+      };
+    });
+
     const { response, clear, resetTimeout, didTimeout } = await fetchStreamWithTimeout(
       `${profile.baseUrl}/chat/completions`,
       {
@@ -133,7 +149,7 @@ export class OpenAiCompatibleAdapter implements ProviderAdapter {
         headers: buildHeaders(profile, apiKey, 'application/json'),
         body: JSON.stringify({
           model,
-          messages: options.messages,
+          messages: formattedMessages,
           stream: true,
         }),
       },

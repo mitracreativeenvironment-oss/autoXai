@@ -27,9 +27,15 @@ export interface AdapterProfile {
   customHeaders: Record<string, string>;
 }
 
+export interface LlmImagePart {
+  mimeType: string;
+  dataBase64: string;
+}
+
 export interface LlmMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
+  images?: LlmImagePart[];
 }
 
 export interface StreamChatOptions {

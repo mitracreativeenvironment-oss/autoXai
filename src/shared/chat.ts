@@ -1,9 +1,20 @@
 export type ChatRole = 'user' | 'assistant' | 'system';
 
+export type AllowedImageMimeType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
+
+export interface ChatImageAttachment {
+  id: string;
+  name: string;
+  mimeType: AllowedImageMimeType;
+  dataBase64: string;
+  sizeBytes: number;
+}
+
 export interface ChatMessage {
   id: string;
   role: ChatRole;
   content: string;
+  attachments?: ChatImageAttachment[];
   createdAt: string;
   providerLabel?: string;
   model?: string;

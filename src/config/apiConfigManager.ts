@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import * as vscode from 'vscode';
-import type {
-  ProviderInput,
-  ProviderProfile,
-  ProviderTestResult,
-  ProviderType,
+import {
+  inferDefaultCapabilities,
+  inferDefaultRole,
+  type ProviderCapability,
+  type ProviderInput,
+  type ProviderProfile,
+  type ProviderRole,
+  type ProviderTestResult,
+  type ProviderType,
 } from '../shared/providers';
 
 const PROVIDERS_STORAGE_KEY = 'autoxai.providers.v1';
@@ -25,6 +29,8 @@ interface StoredProviderRecord {
   priority: number;
   timeoutMs: number;
   customHeaders: Record<string, string>;
+  capabilities?: ProviderCapability[];
+  role?: ProviderRole;
   hasApiKey: boolean;
   apiKeyHint?: string;
   lastTest?: ProviderTestResult;
@@ -109,7 +115,16 @@ export class ApiConfigManager implements vscode.Disposable {
     const records = this.readRecords();
     return records
       .sort((a, b) => a.priority - b.priority)
-      .map((r) => ({ ...r, customHeaders: { ...r.customHeaders }, models: [...r.models] }));
+      .map((r) => ({
+        ...r,
+        customHeaders: { ...r.customHeaders },
+        models: [...r.models],
+        capabilities:
+          Array.isArray(r.capabilities) && r.capabilities.length > 0
+            ? [...r.capabilities]
+            : inferDefaultCapabilities(r.type, r.defaultModel),
+        role: r.role ?? inferDefaultRole(r.type, r.defaultModel),
+      }));
   }
 
   public get(id: string): ProviderProfile | undefined {
@@ -200,6 +215,13 @@ export class ApiConfigManager implements vscode.Disposable {
           input.customHeaders !== undefined
             ? sanitizeHeaders(input.customHeaders)
             : existing.customHeaders,
+        capabilities:
+          input.capabilities && input.capabilities.length > 0
+            ? Array.from(new Set(input.capabilities))
+            : existing.capabilities && existing.capabilities.length > 0
+              ? existing.capabilities
+              : inferDefaultCapabilities(input.type, defaultModel),
+        role: input.role ?? existing.role ?? inferDefaultRole(input.type, defaultModel),
         hasApiKey,
         apiKeyHint,
         updatedAt: now,
@@ -207,7 +229,7 @@ export class ApiConfigManager implements vscode.Disposable {
       records[index] = updated;
       await this.writeRecords(records);
       this.changeEmitter.fire();
-      return { ...updated };
+      return this.get(updated.id)!;
     }
 
     const id = randomUUID();
@@ -229,6 +251,11 @@ export class ApiConfigManager implements vscode.Disposable {
       priority: maxPriority + 1,
       timeoutMs: clampTimeout(input.timeoutMs),
       customHeaders: sanitizeHeaders(input.customHeaders),
+      capabilities:
+        input.capabilities && input.capabilities.length > 0
+          ? Array.from(new Set(input.capabilities))
+          : inferDefaultCapabilities(input.type, defaultModel),
+      role: input.role ?? inferDefaultRole(input.type, defaultModel),
       hasApiKey,
       apiKeyHint: hasApiKey ? buildKeyHint(trimmedKey) : undefined,
       createdAt: now,
@@ -243,7 +270,7 @@ export class ApiConfigManager implements vscode.Disposable {
     }
 
     this.changeEmitter.fire();
-    return { ...created };
+    return this.get(created.id)!;
   }
 
   public async delete(id: string): Promise<boolean> {

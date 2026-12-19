@@ -109,14 +109,14 @@ Supaya setiap area berjalan paralel tanpa bentrok dan minim *rework*:
 ## 4. Checklist Status per Tahap
 
 ### `v1.3.0` — Multimodal Gambar/Screenshot & Smart Routing
-- [ ] Kontrak data (`src/shared/*`)
-- [ ] Backend inti (`ApiConfigManager`, `ModelRouter`, `ModelFailoverManager`, `/ui-review`)
-- [ ] API Koneksi (4 adapter multimodal gambar + deteksi error `unsupported`)
-- [ ] Frontend (`ProvidersTab` capability/role + `ChatTab` input screenshot & `/ui-review`)
-- [ ] Security (validasi MIME/ukuran gambar, audit CSP & sanitasi)
-- [ ] Error, Bug & QA (pesan error jelas saat model tidak dukung `vision`, unit test routing & validasi)
-- [ ] Tester (uji end-to-end `Ctrl+V` / drag & drop / 📎, `/ui-review`, & pastikan semua sesuai target sebelum rilis)
-- [ ] Verify, package `autoxai-1.3.0.vsix`, tag & push
+- [x] Kontrak data (`src/shared/*`)
+- [x] Backend inti (`ApiConfigManager`, `ModelRouter`, `ModelFailoverManager`, `/ui-review`)
+- [x] API Koneksi (4 adapter multimodal gambar + deteksi error `unsupported`)
+- [x] Frontend (`ProvidersTab` capability/role + `ChatTab` input screenshot & `/ui-review`)
+- [x] Security (validasi MIME/ukuran gambar, audit CSP & sanitasi)
+- [x] Error, Bug & QA (pesan error jelas saat model tidak dukung `vision`, unit test routing & validasi)
+- [ ] Tester (uji end-to-end `Ctrl+V` / drag & drop / 📎, `/ui-review`, & pastikan semua sesuai target sebelum rilis) *(siap diuji manual oleh pengguna)*
+- [x] Verify, package `autoxai-1.3.0.vsix`
 
 ### `v1.4.0` — Multi-Agent Orchestrator Mode
 - [ ] Kontrak data mode eksekusi & `agentTrace`

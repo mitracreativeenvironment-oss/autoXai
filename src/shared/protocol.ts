@@ -1,4 +1,8 @@
-import type { ChatSnapshotPayload, EditorSelectionContext } from './chat';
+import type {
+  ChatImageAttachment,
+  ChatSnapshotPayload,
+  EditorSelectionContext,
+} from './chat';
 import type {
   DiscoveredSshKey,
   GenerateDeployKeyInput,
@@ -72,7 +76,12 @@ export type WebviewToHostMessage =
   | { type: 'chat:newSession' }
   | { type: 'chat:selectSession'; sessionId: string }
   | { type: 'chat:deleteSession'; sessionId: string }
-  | { type: 'chat:send'; content: string; includeSelection: boolean }
+  | {
+      type: 'chat:send';
+      content: string;
+      includeSelection: boolean;
+      attachments?: ChatImageAttachment[];
+    }
   | { type: 'chat:searchFiles'; query: string }
   | { type: 'chat:stop' }
   | { type: 'chat:copyCode'; code: string }

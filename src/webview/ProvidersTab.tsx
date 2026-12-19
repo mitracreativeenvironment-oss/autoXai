@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ALL_PROVIDER_CAPABILITIES,
   PROVIDER_PRESETS,
+  inferDefaultCapabilities,
+  inferDefaultRole,
   type DetectedConfigCandidate,
   type FailoverEvent,
+  type ProviderCapability,
   type ProviderCooldownInfo,
   type ProviderFailoverStats,
   type ProviderInput,
   type ProviderProfile,
+  type ProviderRole,
   type ProviderTestResult,
   type ProviderType,
 } from '../shared/providers';
@@ -54,6 +59,8 @@ interface FormState {
   enabled: boolean;
   timeoutSec: string;
   customHeadersText: string;
+  capabilities: ProviderCapability[];
+  role: ProviderRole;
 }
 
 function emptyForm(presetId = 'xai-grok'): FormState {
@@ -69,8 +76,11 @@ function emptyForm(presetId = 'xai-grok'): FormState {
     defaultModel: preset.defaultModel,
     models: preset.defaultModel ? [preset.defaultModel] : [],
     enabled: true,
-    timeoutSec: '30',
+    timeoutSec: preset.type === 'ollama' ? '180' : '30',
     customHeadersText: '',
+    capabilities:
+      preset.defaultCapabilities ?? inferDefaultCapabilities(preset.type, preset.defaultModel),
+    role: preset.defaultRole ?? inferDefaultRole(preset.type, preset.defaultModel),
   };
 }
 
@@ -93,6 +103,8 @@ function formFromProfile(profile: ProviderProfile): FormState {
     enabled: profile.enabled,
     timeoutSec: String(Math.round(profile.timeoutMs / 1000)),
     customHeadersText: headerLines,
+    capabilities: profile.capabilities,
+    role: profile.role,
   };
 }
 
@@ -131,6 +143,8 @@ function toProviderInput(form: FormState): ProviderInput {
     enabled: form.enabled,
     timeoutMs,
     customHeaders: parseHeadersText(form.customHeadersText),
+    capabilities: form.capabilities.length > 0 ? form.capabilities : ['text'],
+    role: form.role,
   };
 }
 
@@ -236,6 +250,10 @@ export function ProvidersTab({
             defaultModel: preset.defaultModel,
             models: preset.defaultModel ? [preset.defaultModel] : [],
             timeoutSec: preset.type === 'ollama' ? '180' : prev.timeoutSec,
+            capabilities:
+              preset.defaultCapabilities ??
+              inferDefaultCapabilities(preset.type, preset.defaultModel),
+            role: preset.defaultRole ?? inferDefaultRole(preset.type, preset.defaultModel),
           }
         : emptyForm(presetId),
     );
@@ -472,6 +490,41 @@ export function ProvidersTab({
             />
           </label>
 
+          <label className="field">
+            <span>Peran Model (Multi-Agent)</span>
+            <select
+              value={form.role}
+              onChange={(e) => setForm({ ...form, role: e.target.value as ProviderRole })}
+            >
+              <option value="orchestrator">Orchestrator (Koordinator)</option>
+              <option value="worker">Worker (Spesialis)</option>
+            </select>
+          </label>
+
+          <div className="field">
+            <span>Kemampuan Model (Conditional Routing)</span>
+            <div className="context-chip-row">
+              {ALL_PROVIDER_CAPABILITIES.map((cap) => {
+                const checked = form.capabilities.includes(cap);
+                return (
+                  <label key={cap} className="checkbox-field cap-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => {
+                        const next = e.target.checked
+                          ? Array.from(new Set([...form.capabilities, cap]))
+                          : form.capabilities.filter((c) => c !== cap);
+                        setForm({ ...form, capabilities: next });
+                      }}
+                    />
+                    <span>{cap}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
           <label className="checkbox-field">
             <input
               type="checkbox"
@@ -579,6 +632,15 @@ export function ProvidersTab({
                   <span>
                     {p.hasApiKey ? `Key ${p.apiKeyHint ?? 'tersimpan'}` : 'Tanpa key'}
                   </span>
+                </div>
+
+                <div className="context-chip-row">
+                  <span className="badge badge-muted">{p.role}</span>
+                  {p.capabilities.map((cap) => (
+                    <span key={cap} className="badge cap-badge">
+                      {cap}
+                    </span>
+                  ))}
                 </div>
 
                 {p.lastTest && (

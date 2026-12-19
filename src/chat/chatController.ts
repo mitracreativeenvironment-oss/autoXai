@@ -3,13 +3,15 @@ import { getActiveEditorContext } from '../context/editorContext';
 import { resolveFileMentions } from '../context/fileMentions';
 import type { TaskMemoryStore } from '../memory/taskMemoryStore';
 import type { ModelFailoverManager } from '../providers/failoverManager';
+import { detectRouteRequirement } from '../providers/modelRouter';
 import { getProviderAdapter } from '../providers/registry';
 import { isAbortError } from '../providers/streamHelpers';
 import { toAdapterProfile, type LlmMessage } from '../providers/types';
-import type { ChatMessage } from '../shared/chat';
+import type { ChatImageAttachment, ChatMessage } from '../shared/chat';
 import type { SkillDefinition } from '../shared/workspace';
 import type { SkillManager } from '../skills/skillManager';
 import type { ChatStore } from './chatStore';
+import { validateImageAttachments } from './imageValidation';
 import { resolveQuickAction } from './quickActions';
 
 export interface ChatStreamCallbacks {
@@ -62,16 +64,29 @@ export class ChatController {
     rawContent: string,
     includeSelection: boolean,
     callbacks: ChatStreamCallbacks,
+    rawAttachments?: ChatImageAttachment[],
   ): Promise<void> {
     if (this.activeAbort) {
       return;
     }
-    const trimmedInput = rawContent.trim();
-    if (!trimmedInput) {
+
+    let validatedImages: ChatImageAttachment[] = [];
+    try {
+      validatedImages = validateImageAttachments(rawAttachments);
+    } catch (err) {
+      await callbacks.onNotice?.(
+        'error',
+        err instanceof Error ? err.message : 'Lampiran gambar tidak valid.',
+      );
       return;
     }
 
-    let content = trimmedInput;
+    const trimmedInput = rawContent.trim();
+    if (!trimmedInput && validatedImages.length === 0) {
+      return;
+    }
+
+    let content = trimmedInput || (validatedImages.length > 0 ? '/ui-review' : '');
     let invokedSkill: SkillDefinition | undefined;
 
     const skillCmdMatch = trimmedInput.match(/^\/skill\s+(\S+)(?:\s+([\s\S]*))?$/i);
@@ -149,6 +164,7 @@ export class ChatController {
       id: randomUUID(),
       role: 'user',
       content: promptBody,
+      attachments: validatedImages.length > 0 ? validatedImages : undefined,
       createdAt: new Date().toISOString(),
     };
     session = await this.store.appendMessage(session.id, userMessage);
@@ -186,13 +202,34 @@ export class ChatController {
         systemParts.push(skillsPrompt);
       }
 
+      const route = detectRouteRequirement({
+        prompt: promptBody,
+        hasImages: validatedImages.length > 0,
+        quickActionCommand: quickMatch?.action.command,
+        hasCodeContext: Boolean(
+          (includeSelection && editorCtx?.selectionText) || mentionedFiles.length > 0,
+        ),
+      });
+
       const historyMessages: LlmMessage[] = [
         { role: 'system', content: systemParts.join('\n\n') },
         ...session.messages
-          .filter((m) => m.id !== assistantMessageId && !m.error && m.content.trim().length > 0)
+          .filter(
+            (m) =>
+              m.id !== assistantMessageId &&
+              !m.error &&
+              (m.content.trim().length > 0 || (m.attachments && m.attachments.length > 0)),
+          )
           .map((m) => ({
             role: m.role,
             content: m.content,
+            images:
+              m.role === 'user' && m.attachments && m.attachments.length > 0
+                ? m.attachments.map((img) => ({
+                    mimeType: img.mimeType,
+                    dataBase64: img.dataBase64,
+                  }))
+                : undefined,
           })),
       ];
 
@@ -229,7 +266,7 @@ export class ChatController {
           );
           return streamResult;
         },
-        { signal: abortController.signal },
+        { signal: abortController.signal, route },
       );
 
       usedProviderLabel = outcome.provider.label;

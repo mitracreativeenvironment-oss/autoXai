@@ -2,7 +2,7 @@
 
 **autoXai** adalah ekstensi Visual Studio Code untuk penggunaan pribadi/internal yang menggabungkan **manajemen otomatis API AI**, **AI Chat terintegrasi**, **Smart Memory & internal scan proyek**, **Skill AI**, serta **koneksi GitHub berbasis Deploy Key**.
 
-> **Status:** Rilis **`v1.2.0`** — termasuk **240 skill dasar bawaan**, pencarian/filter skill, Backup & Restore terenkripsi (`.axbk`), dan dukungan Ollama `qwen3:8b`.  
+> **Status:** Rilis **`v1.3.0`** — termasuk **Multimodal Screenshot (`Ctrl+V` / drag & drop / 📎) + Capability Tags + Smart Conditional Routing + `/ui-review`**.  
 > Detail arsitektur, roadmap, dan keputusan teknis ada di [doc/PLANNING.md](./doc/PLANNING.md).
 
 ---
@@ -16,10 +16,11 @@
 - **Penyimpanan Aman** — API key disimpan di `SecretStorage` VS Code (tidak pernah ditulis plaintext ke `settings.json`).
 - **Auto Pindah Model (Failover)** — langsung berpindah otomatis ke model/provider cadangan saat terjadi kendala (`429`, kuota habis, `5xx`, timeout, atau koneksi putus) lalu menampilkan notifikasi beserta alasannya.
 
-### 2. AI Chat Terintegrasi
+### 2. AI Chat Terintegrasi & Multimodal Screenshot
 - Antarmuka sidebar **React + TypeScript** yang otomatis mengikuti tema terang/gelap/high contrast VS Code.
 - Streaming response real-time dengan rendering Markdown dan aksi cepat pada blok kode (*Copy*, *Insert*, *Replace*).
-- Riwayat percakapan lokal dan konteks kerja dari file aktif / seleksi kode.
+- **Baca screenshot UI** (`Ctrl+V`, drag & drop, atau tombol `📎 Gambar`) lintas **Web**, **Android/Mobile**, dan **Desktop**, lengkap dengan Quick Action `/ui-review` dan *Smart Conditional Routing* berbasis kemampuan model (`text`, `code`, `vision`, `video`, `reasoning`).
+- Riwayat percakapan lokal dan konteks kerja dari file aktif / seleksi kode / `@file`.
 
 ### 3. Smart Memory & Internal Scan Workspace
 - Otomatis memindai folder proyek saat dibuka untuk memeriksa **memory**, **skill**, dan **koneksi GitHub**.
@@ -61,7 +62,7 @@
 
 ### Instal melalui Terminal (CLI)
 ```bash
-code --install-extension autoxai-1.2.0.vsix
+code --install-extension autoxai-1.3.0.vsix
 ```
 
 ### Uninstall

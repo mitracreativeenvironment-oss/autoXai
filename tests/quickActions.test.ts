@@ -24,6 +24,11 @@ test('resolveQuickAction parses supported slash commands', () => {
   const doc = resolveQuickAction('/doc');
   assert.ok(doc);
   assert.equal(doc.action.command, '/doc');
+
+  const uiReview = resolveQuickAction('/ui-review cek spacing');
+  assert.ok(uiReview);
+  assert.equal(uiReview.action.command, '/ui-review');
+  assert.equal(uiReview.extraText, 'cek spacing');
 });
 
 test('resolveQuickAction returns null for regular chat text', () => {

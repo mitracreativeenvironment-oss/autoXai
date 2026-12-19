@@ -4,7 +4,7 @@ Dokumen perencanaan, arsitektur, roadmap, dan keputusan teknis untuk pengembanga
 
 > Untuk ringkasan proyek dan panduan penggunaan, lihat [README.md](../README.md).
 >
-> **Status:** Rilis **`v1.2.0`** selesai (bundle 240 skill dasar bawaan + pencarian/filter SkillsTab).
+> **Status:** Rilis **`v1.3.0`** selesai (Multimodal Gambar/Screenshot, Capability Tags, Smart Routing, & `/ui-review`).
 
 ---
 
@@ -291,27 +291,27 @@ Tujuan pengembangan berikutnya adalah membuat seluruh model aktif yang terdaftar
 - **Transparan & Terkontrol:** pengguna dapat memilih mode (`Single` / `Auto` / `Multi-Agent`) dan mengedit label kemampuan maupun peran tiap provider/model secara manual.
 
 ### Tahap A — `v1.3.0`: Multimodal Gambar/Screenshot & Smart Conditional Routing
-- [ ] **Capability Tags & Role per Provider/Model (`src/shared/providers.ts`, `ApiConfigManager`, `ProvidersTab.tsx`)**
+- [x] **Capability Tags & Role per Provider/Model (`src/shared/providers.ts`, `ApiConfigManager`, `ProvidersTab.tsx`)**
   - Tambah field `capabilities`: `text`, `code`, `vision`, `video`, `reasoning` (default otomatis dari preset/nama model + bisa diedit manual).
   - Tambah field `role`: `orchestrator` atau `worker` (plus opsi `preferFast`).
   - Tampilkan badge capability di kartu provider tab `Providers`.
-- [ ] **Input Gambar/Screenshot di Chat (`ChatTab.tsx`, `protocol.ts`, `chat.ts`)**
+- [x] **Input Gambar/Screenshot di Chat (`ChatTab.tsx`, `protocol.ts`, `chat.ts`)**
   - Paste langsung dari clipboard (`Ctrl+V`, mis. hasil `Win+Shift+S`).
   - Drag-and-drop file gambar & tombol **📎 Lampirkan Gambar** (`png`, `jpg`, `webp`, `gif`).
   - Preview thumbnail sebelum kirim + tombol hapus `×` + batas ukuran/kompresi otomatis agar tetap ringan di riwayat chat.
-- [ ] **Dukungan Multimodal di Ke-4 Adapter Native**
+- [x] **Dukungan Multimodal di Ke-4 Adapter Native**
   - `openai-compatible` (xAI/Grok, OpenAI, OpenRouter, BangunWeb Router, dll.) → `content: [{ type: 'text' }, { type: 'image_url' }]`.
   - `gemini` → `parts: [{ text }, { inlineData: { mimeType, data } }]`.
   - `anthropic` → `content: [{ type: 'image', source: { type: 'base64', ... } }, { type: 'text' }]`.
   - `ollama` → field `images: [base64]` di `/api/chat`.
-- [ ] **Smart Conditional Router (`src/providers/modelRouter.ts`)**
+- [x] **Smart Conditional Router (`src/providers/modelRouter.ts`)**
   - Chat umum → model `text` (prioritas cepat/hemat).
   - Tugas coding (`/fix`, `/refactor`, `/test`, `/doc`, `@file`, blok kode) → model `code`.
   - Ada lampiran gambar/screenshot → wajib model `vision` (lewati model teks-saja; tampilkan pesan jelas jika belum ada model `vision` aktif).
   - Terintegrasi dengan `ModelFailoverManager` sehingga saat failover tetap memprioritaskan cadangan **berkemampuan sama**.
-- [ ] **Quick Action `/ui-review`**
+- [x] **Quick Action `/ui-review`**
   - Prompt khusus review tampilan UI dari screenshot lintas platform (**Web, Android/Mobile, maupun Aplikasi Komputer/Desktop** — alignment, spacing, kontras, tipografi, responsivitas) + usulan perbaikan sesuai stack proyek.
-- [ ] **Unit Test**
+- [x] **Unit Test**
   - Test routing kondisional (`text`/`code`/`vision`/`video`), filter failover berbasis capability, dan validasi lampiran gambar.
 
 ### Tahap B — `v1.4.0`: Multi-Agent Orchestrator Mode
@@ -396,6 +396,7 @@ Tujuan pengembangan berikutnya adalah membuat seluruh model aktif yang terdaftar
 - **Rilis `v1.1.0`**: jawaban default AI & UI chat dibuat bersih (tidak menyebut VS Code/provider/model kecuali diminta), serta fitur **Backup & Restore Terenkripsi (`.axbk`)** (`AES-256-GCM` + `scrypt` + passphrase wajib) mencakup provider, API key, memory, skill, dan koneksi/key SSH GitHub (17/17 unit test lulus).
 - **Rilis `v1.2.0`**: 240 skill pribadi dibundel sebagai skill dasar bawaan di `assets/default-skills/` (auto-seed sekali per versi saat instalasi pertama tanpa menimpa edit user, tombol `Pulihkan Dasar`), serta kotak pencarian, filter (`Semua`/`Aktif`/`Proyek`/`Global`), dan pagination di `SkillsTab.tsx`.
 - **Perencanaan lanjutan dicatat (`v1.3.0` – `v1.5.0`)**: roadmap terurai untuk **Multimodal Gambar/Screenshot + Capability Tags & Smart Conditional Routing (`v1.3.0`)**, **Multi-Agent Orchestrator Mode (`v1.4.0`)**, dan **Dukungan Video Kondisional (`v1.5.0`)**.
+- **Rilis `v1.3.0` selesai**: Capability Tags (`text`/`code`/`vision`/`video`/`reasoning`) + Role (`orchestrator`/`worker`), migrasi otomatis `ApiConfigManager`, `ModelRouter` kondisional + filter failover berbasis kemampuan, dukungan multimodal gambar di 4 adapter native, input screenshot (`Ctrl+V`, drag & drop, `📎 Gambar`, kompresi otomatis), preview thumbnail, Quick Action `/ui-review` lintas Web/Android/Desktop, dan 22/22 unit test lulus.
 
 ---
 

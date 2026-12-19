@@ -6,6 +6,20 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-19
+
+### Added
+- **Multimodal Gambar / Screenshot di Chat (`ChatTab.tsx` + 4 Adapter Native)**:
+  - Input screenshot lewat **paste `Ctrl+V`**, **drag & drop**, dan tombol **`📎 Gambar`** (`png`, `jpg`, `webp`, `gif`, maks. 4 gambar / 4 MB per pesan) dengan kompresi otomatis gambar besar di browser (`imageUtils.ts`) serta validasi ketat di backend (`imageValidation.ts`).
+  - Preview thumbnail di atas composer (bisa dihapus sebelum kirim) dan tampilan thumbnail di dalam gelembung pesan user.
+  - Payload multimodal native di ke-4 adapter: `openai-compatible` (`image_url` data URI), `gemini` (`inlineData`), `anthropic` (`image` base64 source), dan `ollama` (`images[]`).
+- **Capability Tags, Role & Smart Conditional Routing (`modelRouter.ts`)**:
+  - Setiap provider memiliki **kemampuan** (`text`, `code`, `vision`, `video`, `reasoning`) dan **peran** (`orchestrator` / `worker`) yang terisi otomatis dari tipe/model (serta migrasi otomatis untuk provider lama) dan bisa diubah manual di tab **Providers**.
+  - Routing & failover kondisional: pesan bergambar otomatis **melewati** model teks-saja (seperti `qwen3:8b`) dan memprioritaskan model `vision`; tugas kode memprioritaskan `code`; chat umum memakai `text`.
+  - Pesan error yang jelas jika belum ada provider `vision` aktif atau jika model mengembalikan error `400` tidak mendukung gambar.
+- **Quick Action `/ui-review`** lintas platform (**Web**, **Android/Mobile**, & **Aplikasi Komputer/Desktop**) — mengirim screenshot tanpa teks pun otomatis memicu `/ui-review`.
+- Ditambahkan 5 unit test baru di `tests/routing.test.ts` + skenario `/ui-review` (total **22/22 lulus**).
+
 ## [1.2.0] - 2026-12-19
 
 ### Added

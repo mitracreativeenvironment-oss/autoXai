@@ -8,6 +8,7 @@ import type {
   ProviderProfile,
 } from '../shared/providers';
 import { classifyUnknownError } from './errors';
+import { rankProvidersForRoute, type RouteRequirement } from './modelRouter';
 
 const MAX_FAILOVER_EVENTS = 30;
 const STATS_STORAGE_KEY = 'autoxai.failover.stats.v1';
@@ -109,18 +110,25 @@ export class ModelFailoverManager implements vscode.Disposable {
       apiKey: string | undefined,
       context: { switched: boolean; switchedFrom?: string },
     ) => Promise<T>,
-    options?: { signal?: AbortSignal },
+    options?: {
+      signal?: AbortSignal;
+      route?: RouteRequirement;
+    },
   ): Promise<{ result: T; provider: ProviderProfile; switched: boolean; switchedFrom?: string }> {
     const autoFailover = vscode.workspace
       .getConfiguration('autoxai')
       .get<boolean>('autoFailover', true);
 
-    const chain = this.getFallbackChain();
-    if (chain.length === 0) {
+    const baseChain = this.getFallbackChain();
+    if (baseChain.length === 0) {
       throw new Error(
         'Belum ada provider AI yang aktif. Tambahkan provider di tab Providers.',
       );
     }
+
+    const chain = options?.route
+      ? rankProvidersForRoute(baseChain, options.route)
+      : baseChain;
 
     const candidates = autoFailover ? chain : [chain[0]];
     const primary = candidates[0];

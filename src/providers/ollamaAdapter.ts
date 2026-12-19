@@ -90,6 +90,17 @@ export class OllamaAdapter implements ProviderAdapter {
 
     const effectiveTimeoutMs = Math.max(profile.timeoutMs, MIN_OLLAMA_CHAT_TIMEOUT_MS);
 
+    const formattedMessages = options.messages.map((m) => {
+      if (!m.images || m.images.length === 0) {
+        return { role: m.role, content: m.content };
+      }
+      return {
+        role: m.role,
+        content: m.content,
+        images: m.images.map((img) => img.dataBase64),
+      };
+    });
+
     const { response, clear, resetTimeout, didTimeout } = await fetchStreamWithTimeout(
       `${profile.baseUrl}/api/chat`,
       {
@@ -97,7 +108,7 @@ export class OllamaAdapter implements ProviderAdapter {
         headers: buildHeaders(profile, apiKey, 'application/json'),
         body: JSON.stringify({
           model,
-          messages: options.messages,
+          messages: formattedMessages,
           stream: true,
         }),
       },

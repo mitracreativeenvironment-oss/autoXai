@@ -35,6 +35,12 @@ export const QUICK_ACTIONS: QuickActionDef[] = [
     prompt:
       'Buatkan dokumentasi/komentar yang ringkas dan akurat untuk kode berikut sesuai konvensi bahasanya:',
   },
+  {
+    command: '/ui-review',
+    label: 'UI Review',
+    prompt:
+      'Tinjau tampilan UI pada screenshot dan/atau kode berikut secara objektif (berlaku untuk Web, Android/Mobile, maupun Aplikasi Komputer/Desktop). Periksa: (1) alignment, spacing, dan kerapian layout, (2) tipografi, kontras, dan keterbacaan, (3) hierarki visual & responsivitas ukuran layar, (4) potensi masalah UX/aksesibilitas. Urutkan temuan dari yang paling penting dan berikan perbaikan kode konkret sesuai stack proyek:',
+  },
 ];
 
 export function resolveQuickAction(input: string): {

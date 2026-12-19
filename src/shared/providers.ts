@@ -1,5 +1,71 @@
 export type ProviderType = 'openai-compatible' | 'gemini' | 'anthropic' | 'ollama';
 
+export type ProviderCapability = 'text' | 'code' | 'vision' | 'video' | 'reasoning';
+
+export type ProviderRole = 'orchestrator' | 'worker';
+
+export const ALL_PROVIDER_CAPABILITIES: ProviderCapability[] = [
+  'text',
+  'code',
+  'vision',
+  'video',
+  'reasoning',
+];
+
+export function inferDefaultCapabilities(
+  type: ProviderType,
+  modelName = '',
+): ProviderCapability[] {
+  const m = modelName.toLowerCase();
+  const caps = new Set<ProviderCapability>(['text', 'code']);
+
+  if (type === 'gemini') {
+    caps.add('vision');
+    caps.add('video');
+    caps.add('reasoning');
+    return Array.from(caps);
+  }
+
+  if (type === 'anthropic') {
+    caps.add('vision');
+    caps.add('reasoning');
+    return Array.from(caps);
+  }
+
+  if (type === 'ollama') {
+    if (/(llava|vision|vl\b|gemma3|minicpm-v|pixtral|moondream|bakllava)/.test(m)) {
+      caps.add('vision');
+    }
+    if (/(qwen3|r1|deepseek-r|qwq|think|reason)/.test(m)) {
+      caps.add('reasoning');
+    }
+    return Array.from(caps);
+  }
+
+  // openai-compatible
+  if (/(gpt-4o|gpt-4\.1|gpt-5|claude|gemini|vision|vl\b|grok-2-vision|grok-3|grok-4|pixtral)/.test(m)) {
+    caps.add('vision');
+  }
+  if (/(gemini)/.test(m)) {
+    caps.add('video');
+  }
+  if (/(o1|o3|o4|r1|reason|think|claude|gemini|grok-3|grok-4|qwen3)/.test(m)) {
+    caps.add('reasoning');
+  }
+  return Array.from(caps);
+}
+
+export function inferDefaultRole(type: ProviderType, modelName = ''): ProviderRole {
+  if (type === 'ollama') {
+    return 'worker';
+  }
+  const m = modelName.toLowerCase();
+  if (/(mini|flash|haiku)/.test(m)) {
+    return 'orchestrator';
+  }
+  return 'orchestrator';
+}
+
 export interface ProviderTestResult {
   ok: boolean;
   latencyMs: number;
@@ -20,6 +86,8 @@ export interface ProviderProfile {
   priority: number;
   timeoutMs: number;
   customHeaders: Record<string, string>;
+  capabilities: ProviderCapability[];
+  role: ProviderRole;
   hasApiKey: boolean;
   apiKeyHint?: string;
   lastTest?: ProviderTestResult;
@@ -39,6 +107,8 @@ export interface ProviderInput {
   enabled?: boolean;
   timeoutMs?: number;
   customHeaders?: Record<string, string>;
+  capabilities?: ProviderCapability[];
+  role?: ProviderRole;
 }
 
 export interface ProviderPreset {
@@ -49,6 +119,8 @@ export interface ProviderPreset {
   defaultModel: string;
   requiresApiKey: boolean;
   note: string;
+  defaultCapabilities?: ProviderCapability[];
+  defaultRole?: ProviderRole;
 }
 
 export interface DetectedConfigCandidate {

@@ -290,13 +290,18 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
       }
       case 'chat:send': {
         void this.chatController
-          .sendMessage(message.content, message.includeSelection, {
-            onSnapshot: () => this.pushChatSnapshot(),
-            onDelta: (payload) => this.postMessage({ type: 'chat:delta', ...payload }),
-            onDone: (payload) => this.postMessage({ type: 'chat:done', ...payload }),
-            onNotice: (level, text) =>
-              this.postMessage({ type: 'chat:notice', level, message: text }),
-          })
+          .sendMessage(
+            message.content,
+            message.includeSelection,
+            {
+              onSnapshot: () => this.pushChatSnapshot(),
+              onDelta: (payload) => this.postMessage({ type: 'chat:delta', ...payload }),
+              onDone: (payload) => this.postMessage({ type: 'chat:done', ...payload }),
+              onNotice: (level, text) =>
+                this.postMessage({ type: 'chat:notice', level, message: text }),
+            },
+            message.attachments,
+          )
           .catch(async (err) => {
             await this.postMessage({
               type: 'chat:notice',

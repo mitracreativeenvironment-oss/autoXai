@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ChatSnapshotPayload, EditorSelectionContext } from '../shared/chat';
+import type {
+  ChatImageAttachment,
+  ChatSnapshotPayload,
+  EditorSelectionContext,
+} from '../shared/chat';
+import { fileToImageAttachment } from './imageUtils';
 import { MarkdownContent } from './MarkdownContent';
 
 export interface ChatTabProps {
@@ -7,6 +12,7 @@ export interface ChatTabProps {
   editorContext: EditorSelectionContext | null;
   fileSuggestions: string[];
   hasProvider: boolean;
+  hasVisionProvider: boolean;
   activeProviderLabel: string | null;
   activeModel: string | null;
   memoryActive: boolean;
@@ -17,7 +23,11 @@ export interface ChatTabProps {
   onNewSession: () => void;
   onSelectSession: (sessionId: string) => void;
   onDeleteSession: (sessionId: string) => void;
-  onSend: (content: string, includeSelection: boolean) => void;
+  onSend: (
+    content: string,
+    includeSelection: boolean,
+    attachments: ChatImageAttachment[],
+  ) => void;
   onStop: () => void;
   onSearchFiles: (query: string) => void;
   onClearFileSuggestions: () => void;
@@ -28,13 +38,15 @@ export interface ChatTabProps {
   onToggleSkill: (id: string, active: boolean) => void;
 }
 
-const QUICK_ACTION_CHIPS = ['/explain', '/refactor', '/fix', '/test', '/doc'];
+const QUICK_ACTION_CHIPS = ['/explain', '/refactor', '/fix', '/test', '/doc', '/ui-review'];
+const MAX_ATTACHMENTS = 4;
 
 export function ChatTab({
   snapshot,
   editorContext,
   fileSuggestions,
   hasProvider,
+  hasVisionProvider,
   activeProviderLabel,
   activeModel,
   memoryActive,
@@ -57,7 +69,11 @@ export function ChatTab({
 }: ChatTabProps) {
   const [draft, setDraft] = useState('');
   const [includeSelection, setIncludeSelection] = useState(true);
+  const [attachments, setAttachments] = useState<ChatImageAttachment[]>([]);
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const messages = snapshot.activeSession?.messages ?? [];
 
@@ -65,15 +81,40 @@ export function ChatTab({
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length, messages[messages.length - 1]?.content]);
 
+  const addImageFiles = async (files: File[]) => {
+    setAttachError(null);
+    const remainingSlots = MAX_ATTACHMENTS - attachments.length;
+    if (remainingSlots <= 0) {
+      setAttachError(`Maksimal ${MAX_ATTACHMENTS} gambar/screenshot per pesan.`);
+      return;
+    }
+
+    const toProcess = files.slice(0, remainingSlots);
+    const next: ChatImageAttachment[] = [];
+    for (const file of toProcess) {
+      try {
+        const attachment = await fileToImageAttachment(file);
+        next.push(attachment);
+      } catch (err) {
+        setAttachError(err instanceof Error ? err.message : 'Gagal memuat gambar.');
+      }
+    }
+    if (next.length > 0) {
+      setAttachments((prev) => [...prev, ...next].slice(0, MAX_ATTACHMENTS));
+    }
+  };
+
   const handleSubmit = () => {
     const trimmed = draft.trim();
-    if (!trimmed || snapshot.isGenerating) {
+    if ((!trimmed && attachments.length === 0) || snapshot.isGenerating) {
       return;
     }
     const attachEditor = Boolean(includeSelection && !editorContext?.isSensitive);
-    onSend(trimmed, attachEditor);
+    onSend(trimmed, attachEditor, attachments);
     onClearFileSuggestions();
     setDraft('');
+    setAttachments([]);
+    setAttachError(null);
   };
 
   const handleDraftChange = (value: string) => {
@@ -95,11 +136,44 @@ export function ChatTab({
     if (snapshot.isGenerating || !hasProvider) {
       return;
     }
-    onSend(cmd, Boolean(includeSelection && !editorContext?.isSensitive));
+    onSend(cmd, Boolean(includeSelection && !editorContext?.isSensitive), attachments);
+    setAttachments([]);
+    setAttachError(null);
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = Array.from(e.clipboardData?.items ?? []);
+    const imageFiles = items
+      .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+      .map((item) => item.getAsFile())
+      .filter((f): f is File => f !== null);
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      void addImageFiles(imageFiles);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragging(false);
+    const imageFiles = Array.from(e.dataTransfer?.files ?? []).filter((f) =>
+      f.type.startsWith('image/'),
+    );
+    if (imageFiles.length > 0) {
+      void addImageFiles(imageFiles);
+    }
   };
 
   return (
-    <div className="chat-tab">
+    <div
+      className={`chat-tab ${dragging ? 'chat-dragging' : ''}`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={handleDrop}
+    >
       <div className="chat-toolbar">
         <select
           className="session-select"
@@ -150,6 +224,20 @@ export function ChatTab({
         </div>
       )}
 
+      {attachError && (
+        <div className="notice notice-error" role="status">
+          <span>{attachError}</span>
+          <button
+            type="button"
+            className="icon-close"
+            onClick={() => setAttachError(null)}
+            aria-label="Tutup pesan"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {!hasProvider && (
         <div className="card compact-card empty-provider-banner">
           <p className="muted-text">
@@ -170,7 +258,8 @@ export function ChatTab({
           <div className="card empty-card">
             <p className="card-summary">
               Mulai percakapan dengan <strong>autoXai</strong> untuk membantu pekerjaan, coding,
-              debugging, refactoring, atau dokumentasi.
+              review screenshot UI (<code>Ctrl+V</code> / drag &amp; drop), debugging, atau
+              dokumentasi.
             </p>
           </div>
         ) : (
@@ -193,6 +282,20 @@ export function ChatTab({
                   </span>
                 )}
               </div>
+
+              {msg.attachments && msg.attachments.length > 0 && (
+                <div className="msg-attachments">
+                  {msg.attachments.map((img) => (
+                    <img
+                      key={img.id}
+                      src={`data:${img.mimeType};base64,${img.dataBase64}`}
+                      alt={img.name}
+                      title={img.name}
+                      className="msg-thumb"
+                    />
+                  ))}
+                </div>
+              )}
 
               {msg.content ? (
                 msg.role === 'assistant' ? (
@@ -223,6 +326,11 @@ export function ChatTab({
           <span className={`badge ${memoryActive ? 'badge-active' : 'badge-muted'}`}>
             {memoryActive ? 'Memory: Aktif' : 'Memory: Jeda'}
           </span>
+          {attachments.length > 0 && (
+            <span className={`badge ${hasVisionProvider ? 'badge-active' : 'badge-warn'}`}>
+              {hasVisionProvider ? 'Route: Vision' : 'Belum ada provider Vision'}
+            </span>
+          )}
           {activeSkills.map((skill) => (
             <button
               key={skill.id}
@@ -261,6 +369,30 @@ export function ChatTab({
           ))}
         </div>
 
+        {attachments.length > 0 && (
+          <div className="thumb-strip">
+            {attachments.map((img) => (
+              <div key={img.id} className="thumb-item">
+                <img
+                  src={`data:${img.mimeType};base64,${img.dataBase64}`}
+                  alt={img.name}
+                  className="composer-thumb"
+                />
+                <button
+                  type="button"
+                  className="thumb-remove"
+                  title="Hapus gambar"
+                  onClick={() =>
+                    setAttachments((prev) => prev.filter((item) => item.id !== img.id))
+                  }
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         {editorContext?.isSensitive ? (
           <span className="muted-text ellipsis">
             🔒 File sensitif ({editorContext.fileName}) tidak dilampirkan otomatis
@@ -296,8 +428,9 @@ export function ChatTab({
         <textarea
           className="composer-input"
           rows={3}
-          placeholder="Tanya sesuatu, ketik @file, /skill, atau /explain... (Enter kirim)"
+          placeholder="Tanya sesuatu, tempel screenshot (Ctrl+V), @file, /skill, atau /ui-review..."
           value={draft}
+          onPaste={handlePaste}
           onChange={(e) => handleDraftChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -307,17 +440,43 @@ export function ChatTab({
           }}
         />
 
-        <div className="composer-footer">
-          <span
-            className="muted-text ellipsis"
-            title={
-              activeProviderLabel
-                ? `${activeProviderLabel}${activeModel ? ` · ${activeModel}` : ''}`
-                : undefined
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            if (files.length > 0) {
+              void addImageFiles(files);
             }
-          >
-            {hasProvider ? 'Siap' : 'Belum ada provider'}
-          </span>
+            e.target.value = '';
+          }}
+        />
+
+        <div className="composer-footer">
+          <div className="composer-left">
+            <button
+              type="button"
+              className="btn btn-small btn-secondary"
+              title="Lampirkan gambar atau screenshot (atau Ctrl+V / drag & drop)"
+              disabled={snapshot.isGenerating || attachments.length >= MAX_ATTACHMENTS}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              📎 Gambar
+            </button>
+            <span
+              className="muted-text ellipsis"
+              title={
+                activeProviderLabel
+                  ? `${activeProviderLabel}${activeModel ? ` · ${activeModel}` : ''}`
+                  : undefined
+              }
+            >
+              {hasProvider ? 'Siap' : 'Belum ada provider'}
+            </span>
+          </div>
           {snapshot.isGenerating ? (
             <button type="button" className="btn btn-small btn-danger" onClick={onStop}>
               Hentikan
@@ -326,7 +485,7 @@ export function ChatTab({
             <button
               type="button"
               className="btn btn-small btn-primary"
-              disabled={!draft.trim() || !hasProvider}
+              disabled={(!draft.trim() && attachments.length === 0) || !hasProvider}
               onClick={handleSubmit}
             >
               Kirim
