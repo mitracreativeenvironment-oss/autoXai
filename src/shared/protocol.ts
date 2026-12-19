@@ -2,6 +2,7 @@ import type {
   AgentStepTrace,
   ChatImageAttachment,
   ChatSnapshotPayload,
+  ChatVideoAttachment,
   EditorSelectionContext,
   ExecutionMode,
 } from './chat';
@@ -83,8 +84,10 @@ export type WebviewToHostMessage =
       content: string;
       includeSelection: boolean;
       attachments?: ChatImageAttachment[];
+      videos?: ChatVideoAttachment[];
       executionMode?: ExecutionMode;
     }
+  | { type: 'chat:pickVideo' }
   | { type: 'chat:searchFiles'; query: string }
   | { type: 'chat:stop' }
   | { type: 'chat:copyCode'; code: string }
@@ -165,6 +168,7 @@ export type HostToWebviewMessage =
     }
   | { type: 'chat:editorContext'; context: EditorSelectionContext | null }
   | { type: 'chat:fileSuggestions'; files: string[] }
+  | { type: 'chat:selectedVideo'; video: ChatVideoAttachment }
   | { type: 'chat:notice'; level: 'info' | 'success' | 'error'; message: string }
   | { type: 'memory:snapshot'; payload: TaskMemorySnapshot }
   | { type: 'memory:scanReport'; report: WorkspaceScanReport }

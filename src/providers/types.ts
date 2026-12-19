@@ -32,10 +32,16 @@ export interface LlmImagePart {
   dataBase64: string;
 }
 
+export interface LlmVideoPart {
+  mimeType: string;
+  dataBase64: string;
+}
+
 export interface LlmMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
   images?: LlmImagePart[];
+  videos?: LlmVideoPart[];
 }
 
 export interface StreamChatOptions {

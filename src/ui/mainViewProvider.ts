@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import type { ChatController } from '../chat/chatController';
+import { validateVideoFile } from '../chat/videoHandler';
 import type { ApiConfigManager } from '../config/apiConfigManager';
 import { normalizeBaseUrl } from '../config/apiConfigManager';
 import {
@@ -304,6 +305,7 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
             },
             message.attachments,
             message.executionMode,
+            message.videos,
           )
           .catch(async (err) => {
             await this.postMessage({
@@ -313,6 +315,29 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
             });
             await this.pushChatSnapshot();
           });
+        return;
+      }
+      case 'chat:pickVideo': {
+        const picked = await vscode.window.showOpenDialog({
+          canSelectFiles: true,
+          canSelectFolders: false,
+          canSelectMany: false,
+          filters: { Video: ['mp4', 'webm', 'mov'] },
+          title: 'Pilih video pendek untuk dianalisis (maks. 20 MB)',
+        });
+        if (!picked?.[0]) {
+          return;
+        }
+        try {
+          const video = await validateVideoFile(picked[0].fsPath);
+          await this.postMessage({ type: 'chat:selectedVideo', video });
+        } catch (err) {
+          await this.postMessage({
+            type: 'chat:notice',
+            level: 'error',
+            message: err instanceof Error ? err.message : 'File video tidak valid.',
+          });
+        }
         return;
       }
       case 'chat:stop': {

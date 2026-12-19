@@ -12,6 +12,7 @@ const testFiles = [
   'tests/backup.test.ts',
   'tests/routing.test.ts',
   'tests/orchestrator.test.ts',
+  'tests/video.test.ts',
 ];
 
 const outDir = join(__dirname, '..', 'dist-test');

@@ -9,12 +9,19 @@ export interface RouteRequirement {
 export function detectRouteRequirement(params: {
   prompt: string;
   hasImages: boolean;
+  hasVideos?: boolean;
   quickActionCommand?: string;
   hasCodeContext?: boolean;
 }): RouteRequirement {
   const required: ProviderCapability[] = [];
   const preferred: ProviderCapability[] = [];
   const reasons: string[] = [];
+
+  if (params.hasVideos) {
+    required.push('video');
+    preferred.push('video');
+    reasons.push('lampiran video');
+  }
 
   if (params.hasImages) {
     required.push('vision');
@@ -61,7 +68,7 @@ export function rankProvidersForRoute(
   if (eligible.length === 0) {
     if (requirement.required.length > 0) {
       throw new Error(
-        `Tidak ada provider aktif yang mendukung kemampuan: ${requirement.required.join(', ')}. Aktifkan centang "${requirement.required.join('/')}" pada provider vision di tab Providers.`,
+        `Tidak ada provider aktif yang mendukung kemampuan: ${requirement.required.join(', ')}. Aktifkan centang "${requirement.required.join('/')}" pada provider yang mendukung di tab Providers.`,
       );
     }
     throw new Error('Belum ada provider AI yang aktif. Tambahkan provider di tab Providers.');

@@ -129,10 +129,10 @@ Supaya setiap area berjalan paralel tanpa bentrok dan minim *rework*:
 - [x] Verify, package `autoxai-1.4.0.vsix`
 
 ### `v1.5.0` — Dukungan Video Kondisional
-- [ ] Validator video (`mp4`, `webm`, `mov`) + batas ukuran/durasi
-- [ ] API Koneksi native video (Gemini) & fallback ekstrak frame `ffmpeg` *(opsional)*
-- [ ] Frontend input video & badge status kemampuan
-- [ ] Security (validasi path/file video & argumen `execFile` aman jika pakai `ffmpeg`)
-- [ ] Error, Bug & QA (fallback rapi jika `ffmpeg`/model `video` tidak tersedia + unit test)
-- [ ] Tester (uji skenario video didukung vs fallback frame vs ditolak dengan pesan jelas)
-- [ ] Verify, package `autoxai-1.5.0.vsix`, tag & push
+- [x] Validator video (`mp4`, `webm`, `mov`) + batas ukuran/durasi
+- [x] API Koneksi native video (Gemini) & fallback ekstrak frame `ffmpeg` *(opsional)*
+- [x] Frontend input video & badge status kemampuan
+- [x] Security (validasi path/file video & argumen `execFile` aman jika pakai `ffmpeg`)
+- [x] Error, Bug & QA (fallback rapi jika `ffmpeg`/model `video` tidak tersedia + unit test)
+- [ ] Tester (uji skenario video didukung vs fallback frame vs ditolak dengan pesan jelas) *(siap diuji manual oleh pengguna)*
+- [x] Verify, package `autoxai-1.5.0.vsix`, tag & push

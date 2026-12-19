@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type {
   ChatImageAttachment,
   ChatSnapshotPayload,
+  ChatVideoAttachment,
   EditorSelectionContext,
   ExecutionMode,
 } from '../shared/chat';
@@ -14,6 +15,10 @@ export interface ChatTabProps {
   fileSuggestions: string[];
   hasProvider: boolean;
   hasVisionProvider: boolean;
+  hasVideoProvider: boolean;
+  selectedVideo: ChatVideoAttachment | null;
+  onClearSelectedVideo: () => void;
+  onPickVideo: () => void;
   activeProviderLabel: string | null;
   activeModel: string | null;
   memoryActive: boolean;
@@ -29,6 +34,7 @@ export interface ChatTabProps {
     includeSelection: boolean,
     attachments: ChatImageAttachment[],
     executionMode: ExecutionMode,
+    videos: ChatVideoAttachment[],
   ) => void;
   onStop: () => void;
   onSearchFiles: (query: string) => void;
@@ -52,6 +58,10 @@ const QUICK_ACTION_CHIPS = [
 ];
 const MAX_ATTACHMENTS = 4;
 
+function formatMb(sizeBytes: number): string {
+  return `${Math.max(0.1, sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 const MODE_LABELS: Record<ExecutionMode, string> = {
   single: 'Single',
   auto: 'Auto',
@@ -71,6 +81,10 @@ export function ChatTab({
   fileSuggestions,
   hasProvider,
   hasVisionProvider,
+  hasVideoProvider,
+  selectedVideo,
+  onClearSelectedVideo,
+  onPickVideo,
   activeProviderLabel,
   activeModel,
   memoryActive,
@@ -95,12 +109,20 @@ export function ChatTab({
   const [includeSelection, setIncludeSelection] = useState(true);
   const [executionMode, setExecutionMode] = useState<ExecutionMode>('auto');
   const [attachments, setAttachments] = useState<ChatImageAttachment[]>([]);
+  const [videos, setVideos] = useState<ChatVideoAttachment[]>([]);
   const [attachError, setAttachError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const messages = snapshot.activeSession?.messages ?? [];
+
+  useEffect(() => {
+    if (selectedVideo) {
+      setVideos([selectedVideo]);
+      onClearSelectedVideo();
+    }
+  }, [selectedVideo, onClearSelectedVideo]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -131,14 +153,15 @@ export function ChatTab({
 
   const handleSubmit = () => {
     const trimmed = draft.trim();
-    if ((!trimmed && attachments.length === 0) || snapshot.isGenerating) {
+    if ((!trimmed && attachments.length === 0 && videos.length === 0) || snapshot.isGenerating) {
       return;
     }
     const attachEditor = Boolean(includeSelection && !editorContext?.isSensitive);
-    onSend(trimmed, attachEditor, attachments, executionMode);
+    onSend(trimmed, attachEditor, attachments, executionMode, videos);
     onClearFileSuggestions();
     setDraft('');
     setAttachments([]);
+    setVideos([]);
     setAttachError(null);
   };
 
@@ -170,8 +193,10 @@ export function ChatTab({
       Boolean(includeSelection && !editorContext?.isSensitive),
       attachments,
       executionMode,
+      videos,
     );
     setAttachments([]);
+    setVideos([]);
     setAttachError(null);
   };
 
@@ -331,6 +356,16 @@ export function ChatTab({
                 </div>
               )}
 
+              {msg.videos && msg.videos.length > 0 && (
+                <div className="msg-attachments">
+                  {msg.videos.map((vid) => (
+                    <span key={vid.id} className="video-chip" title={vid.filePath}>
+                      🎬 {vid.name} ({formatMb(vid.sizeBytes)})
+                    </span>
+                  ))}
+                </div>
+              )}
+
               {msg.agentTrace && msg.agentTrace.length > 0 && (
                 <details
                   className="think-block agent-trace"
@@ -431,6 +466,23 @@ export function ChatTab({
               {hasVisionProvider ? 'Route: Vision' : 'Belum ada provider Vision'}
             </span>
           )}
+          {videos.length > 0 && (
+            <span
+              className={`badge ${
+                hasVideoProvider
+                  ? 'badge-active'
+                  : hasVisionProvider
+                    ? 'badge-muted'
+                    : 'badge-warn'
+              }`}
+            >
+              {hasVideoProvider
+                ? 'Route: Video Native'
+                : hasVisionProvider
+                  ? 'Route: Ekstrak Frame (ffmpeg)'
+                  : 'Butuh Video / Vision + ffmpeg'}
+            </span>
+          )}
           {activeSkills.map((skill) => (
             <button
               key={skill.id}
@@ -469,7 +521,7 @@ export function ChatTab({
           ))}
         </div>
 
-        {attachments.length > 0 && (
+        {(attachments.length > 0 || videos.length > 0) && (
           <div className="thumb-strip">
             {attachments.map((img) => (
               <div key={img.id} className="thumb-item">
@@ -484,6 +536,24 @@ export function ChatTab({
                   title="Hapus gambar"
                   onClick={() =>
                     setAttachments((prev) => prev.filter((item) => item.id !== img.id))
+                  }
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            {videos.map((vid) => (
+              <div key={vid.id} className="video-chip" title={vid.filePath}>
+                <span>
+                  🎬 {vid.name} ({formatMb(vid.sizeBytes)})
+                </span>
+                <button
+                  type="button"
+                  className="icon-close"
+                  title="Hapus video"
+                  aria-label="Hapus video"
+                  onClick={() =>
+                    setVideos((prev) => prev.filter((item) => item.id !== vid.id))
                   }
                 >
                   ×
@@ -566,6 +636,15 @@ export function ChatTab({
             >
               📎 Gambar
             </button>
+            <button
+              type="button"
+              className="btn btn-small btn-secondary"
+              title="Lampirkan video pendek (MP4/WebM/MOV, maks. 20 MB) untuk dianalisis"
+              disabled={snapshot.isGenerating}
+              onClick={onPickVideo}
+            >
+              🎬 Video
+            </button>
             <span
               className="muted-text ellipsis"
               title={
@@ -585,7 +664,9 @@ export function ChatTab({
             <button
               type="button"
               className="btn btn-small btn-primary"
-              disabled={(!draft.trim() && attachments.length === 0) || !hasProvider}
+              disabled={
+                (!draft.trim() && attachments.length === 0 && videos.length === 0) || !hasProvider
+              }
               onClick={handleSubmit}
             >
               Kirim

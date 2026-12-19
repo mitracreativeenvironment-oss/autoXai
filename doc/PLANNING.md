@@ -331,12 +331,12 @@ Tujuan pengembangan berikutnya adalah membuat seluruh model aktif yang terdaftar
   - Test parser rencana sub-tugas JSON, penugasan worker berbasis capability, penanganan gagal parsial 1 worker, dan pembatalan paralel.
 
 ### Tahap C — `v1.5.0`: Dukungan Video Kondisional
-- [ ] **Input & Validasi Video di Chat**
+- [x] **Input & Validasi Video di Chat**
   - Lampirkan file video pendek (`mp4`, `webm`, `mov`) dengan batas ukuran & durasi yang aman.
-- [ ] **Native Video Provider (`video` capability)**
+- [x] **Native Video Provider (`video` capability)**
   - Implementasi dukungan analisis video pada adapter **Gemini** (endpoint multimodal native yang mendukung video).
-- [ ] **Fallback Potongan Frame untuk Model `vision`-only** *(opsional bila `ffmpeg` tersedia di OS)*
-  - Ekstrak beberapa keyframe penting menjadi gambar → teruskan ke model `vision` (atau ke **Orchestrator** agar hasil tiap frame dirangkum menjadi analisis menyeluruh).
+- [x] **Fallback Potongan Frame untuk Model `vision`-only** *(opsional bila `ffmpeg` tersedia di OS)*
+  - Ekstrak beberapa keyframe penting menjadi gambar → teruskan ke model `vision`.
   - Jika belum ada model `video` maupun `ffmpeg`, tampilkan panduan jelas tanpa mengirim payload yang gagal.
 
 ---
@@ -398,6 +398,7 @@ Tujuan pengembangan berikutnya adalah membuat seluruh model aktif yang terdaftar
 - **Perencanaan lanjutan dicatat (`v1.3.0` – `v1.5.0`)**: roadmap terurai untuk **Multimodal Gambar/Screenshot + Capability Tags & Smart Conditional Routing (`v1.3.0`)**, **Multi-Agent Orchestrator Mode (`v1.4.0`)**, dan **Dukungan Video Kondisional (`v1.5.0`)**.
 - **Rilis `v1.3.0` selesai**: Capability Tags (`text`/`code`/`vision`/`video`/`reasoning`) + Role (`orchestrator`/`worker`), migrasi otomatis `ApiConfigManager`, `ModelRouter` kondisional + filter failover berbasis kemampuan, dukungan multimodal gambar di 4 adapter native, input screenshot (`Ctrl+V`, drag & drop, `📎 Gambar`, kompresi otomatis), preview thumbnail, Quick Action `/ui-review` lintas Web/Android/Desktop, dan 22/22 unit test lulus.
 - **Rilis `v1.4.0` selesai**: Multi-Agent Orchestrator (`src/agents/roles.ts` 11 peran + `orchestrator.ts` Planner → Workers paralel → Synthesizer + 4 aturan koordinasi), mode `Single`/`Auto`/`Multi-Agent` & `/team`, panel `<details>` **"Proses Tim Agent"**, pembaca URL/GitHub anti-SSRF (`src/context/urlReader.ts` + `/research`), serta 27/27 unit test lulus.
+- **Rilis `v1.5.0` selesai**: Dukungan Video Kondisional khusus **analisis** video pendek (`MP4`/`WebM`/`MOV`, maks. `20 MB`, 1 video per pesan) via `src/chat/videoHandler.ts`, payload native `inlineData` di `GeminiAdapter`, routing `hasVideos` di `modelRouter.ts`, fallback ekstrak keyframe aman via `ffmpeg` (`execFile`) untuk provider `vision`, tombol `🎬 Video` + badge status rute di `ChatTab.tsx`, penambahan 1 skill dasar `ui-ux` (total **241** di `assets/default-skills/`), serta 31/31 unit test lulus.
 
 ---
 

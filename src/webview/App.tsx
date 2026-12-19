@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ChatSnapshotPayload, EditorSelectionContext } from '../shared/chat';
+import type {
+  ChatSnapshotPayload,
+  ChatVideoAttachment,
+  EditorSelectionContext,
+} from '../shared/chat';
 import type { DiscoveredSshKey, GitHubSnapshotPayload } from '../shared/github';
 import type {
   AppStatusPayload,
@@ -52,6 +56,7 @@ export function App() {
   });
   const [editorContext, setEditorContext] = useState<EditorSelectionContext | null>(null);
   const [fileSuggestions, setFileSuggestions] = useState<string[]>([]);
+  const [selectedVideo, setSelectedVideo] = useState<ChatVideoAttachment | null>(null);
   const [detectedCandidates, setDetectedCandidates] = useState<DetectedConfigCandidate[] | null>(
     null,
   );
@@ -146,6 +151,9 @@ export function App() {
           return;
         case 'chat:fileSuggestions':
           setFileSuggestions(msg.files);
+          return;
+        case 'chat:selectedVideo':
+          setSelectedVideo(msg.video);
           return;
         case 'chat:notice':
           setChatNotice({ level: msg.level, message: msg.message });
@@ -273,6 +281,7 @@ export function App() {
   const handleDismissProviderNotice = useCallback(() => setProviderNotice(null), []);
   const handleDismissChatNotice = useCallback(() => setChatNotice(null), []);
   const handleClearFileSuggestions = useCallback(() => setFileSuggestions([]), []);
+  const handleClearSelectedVideo = useCallback(() => setSelectedVideo(null), []);
   const handleDismissMemoryNotice = useCallback(() => setMemoryNotice(null), []);
   const handleDismissSkillsNotice = useCallback(() => setSkillsNotice(null), []);
   const handleDismissGitHubNotice = useCallback(() => setGithubNotice(null), []);
@@ -302,6 +311,9 @@ export function App() {
   const hasEnabledProvider = providersState.providers.some((p) => p.enabled);
   const hasVisionProvider = providersState.providers.some(
     (p) => p.enabled && p.capabilities.includes('vision'),
+  );
+  const hasVideoProvider = providersState.providers.some(
+    (p) => p.enabled && p.capabilities.includes('video'),
   );
   const activeSkills = skillsSnapshot.skills
     .filter((s) => s.active)
@@ -345,6 +357,10 @@ export function App() {
             fileSuggestions={fileSuggestions}
             hasProvider={hasEnabledProvider}
             hasVisionProvider={hasVisionProvider}
+            hasVideoProvider={hasVideoProvider}
+            selectedVideo={selectedVideo}
+            onClearSelectedVideo={handleClearSelectedVideo}
+            onPickVideo={() => postToHost({ type: 'chat:pickVideo' })}
             activeProviderLabel={status?.activeProviderLabel ?? null}
             activeModel={status?.activeModel ?? null}
             memoryActive={!memorySnapshot.paused}
@@ -355,13 +371,14 @@ export function App() {
             onNewSession={() => postToHost({ type: 'chat:newSession' })}
             onSelectSession={(sessionId) => postToHost({ type: 'chat:selectSession', sessionId })}
             onDeleteSession={(sessionId) => postToHost({ type: 'chat:deleteSession', sessionId })}
-            onSend={(content, includeSelection, attachments, executionMode) =>
+            onSend={(content, includeSelection, attachments, executionMode, videos) =>
               postToHost({
                 type: 'chat:send',
                 content,
                 includeSelection,
                 attachments,
                 executionMode,
+                videos: videos.length > 0 ? videos : undefined,
               })
             }
             onStop={() => postToHost({ type: 'chat:stop' })}

@@ -6,6 +6,18 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-19
+
+### Added
+- **Dukungan Video Kondisional — Analisis Video Pendek (`src/chat/videoHandler.ts`)**:
+  - Input video pendek lewat tombol **`🎬 Video`** di tab Chat (`MP4`, `WebM`, `MOV`, maks. `20 MB`, 1 video per pesan) dengan validasi ekstensi, keberadaan file, dan ukuran yang aman.
+  - **Native Video Adapter (Gemini)**: `LlmVideoPart` dikirim langsung via `inlineData` ketika ada provider aktif berkemampuan `video`, dengan routing kondisional `detectRouteRequirement({ hasVideos: true })` yang memfilter ketat model non-video.
+  - **Fallback Ekstrak Frame (`ffmpeg` + `vision`)**: jika belum ada provider `video` aktif tetapi `ffmpeg` terpasang di OS dan ada provider `vision` aktif, `autoXai` mengekstrak hingga 4 frame kunci (`execFile` aman, folder temp dibersihkan di `finally`) untuk dianalisis oleh provider `vision`.
+  - Metadata video disimpan ringan tanpa base64 di `workspaceState` / `TaskMemoryStore`, dilengkapi badge status rute (`Route: Video Native` / `Route: Ekstrak Frame (ffmpeg)` / `Butuh Video / Vision + ffmpeg`).
+  - Catatan batasan: `autoXai` hanya mendukung **analisis** video, bukan pembuatan video.
+- **Penambahan skill dasar `ui-ux` (`assets/default-skills/ui-ux/SKILL.md`)** — ditemukan 1 skill lokal bersarang di `ui-ux-pro-max/ui-ux/SKILL.md` yang sebelumnya belum ikut terbundel (total skill dasar bawaan kini **241**; `DEFAULT_SKILLS_SEED_VERSION` dinaikkan ke `1.5.0-241skills`).
+- Ditambahkan 4 unit test baru di `tests/video.test.ts` (total **31/31 lulus**).
+
 ## [1.4.0] - 2026-12-19
 
 ### Added

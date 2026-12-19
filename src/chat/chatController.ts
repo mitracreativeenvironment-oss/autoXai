@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import {
   shouldUseMultiAgent,
   type MultiAgentOrchestrator,
@@ -12,11 +13,12 @@ import type { ModelFailoverManager } from '../providers/failoverManager';
 import { detectRouteRequirement } from '../providers/modelRouter';
 import { getProviderAdapter } from '../providers/registry';
 import { isAbortError } from '../providers/streamHelpers';
-import { toAdapterProfile, type LlmMessage } from '../providers/types';
+import { toAdapterProfile, type LlmImagePart, type LlmMessage, type LlmVideoPart } from '../providers/types';
 import type {
   AgentStepTrace,
   ChatImageAttachment,
   ChatMessage,
+  ChatVideoAttachment,
   ExecutionMode,
 } from '../shared/chat';
 import type { SkillDefinition } from '../shared/workspace';
@@ -24,6 +26,12 @@ import type { SkillManager } from '../skills/skillManager';
 import type { ChatStore } from './chatStore';
 import { validateImageAttachments } from './imageValidation';
 import { resolveQuickAction } from './quickActions';
+import {
+  extractVideoKeyframes,
+  isFfmpegAvailable,
+  MAX_VIDEOS_PER_MESSAGE,
+  validateVideoFile,
+} from './videoHandler';
 
 export interface ChatStreamCallbacks {
   onSnapshot: () => Promise<void>;
@@ -80,6 +88,7 @@ export class ChatController {
     callbacks: ChatStreamCallbacks,
     rawAttachments?: ChatImageAttachment[],
     executionMode: ExecutionMode = 'auto',
+    rawVideos?: ChatVideoAttachment[],
   ): Promise<void> {
     if (this.activeAbort) {
       return;
@@ -96,12 +105,60 @@ export class ChatController {
       return;
     }
 
+    let validatedVideos: ChatVideoAttachment[] = [];
+    if (Array.isArray(rawVideos) && rawVideos.length > 0) {
+      if (rawVideos.length > MAX_VIDEOS_PER_MESSAGE) {
+        await callbacks.onNotice?.(
+          'error',
+          `Maksimal ${MAX_VIDEOS_PER_MESSAGE} video per pesan.`,
+        );
+        return;
+      }
+      try {
+        const checked = await validateVideoFile(rawVideos[0].filePath);
+        validatedVideos = [checked];
+      } catch (err) {
+        await callbacks.onNotice?.(
+          'error',
+          err instanceof Error ? err.message : 'Lampiran video tidak valid.',
+        );
+        return;
+      }
+    }
+
     const trimmedInput = rawContent.trim();
-    if (!trimmedInput && validatedImages.length === 0) {
+    if (!trimmedInput && validatedImages.length === 0 && validatedVideos.length === 0) {
       return;
     }
 
-    let content = trimmedInput || (validatedImages.length > 0 ? '/ui-review' : '');
+    const enabledProvidersPrecheck = this.configManager.list().filter((p) => p.enabled);
+    const hasVideoProvider = enabledProvidersPrecheck.some((p) =>
+      p.capabilities.includes('video'),
+    );
+    const hasVisionProvider = enabledProvidersPrecheck.some((p) =>
+      p.capabilities.includes('vision'),
+    );
+    let useFfmpegFallback = false;
+
+    if (validatedVideos.length > 0 && !hasVideoProvider) {
+      const ffmpegAvailable = hasVisionProvider ? await isFfmpegAvailable() : false;
+      if (!hasVisionProvider || !ffmpegAvailable) {
+        await callbacks.onNotice?.(
+          'error',
+          'Belum ada provider dengan kemampuan video. Aktifkan provider video (mis. Gemini dengan centang "video" di tab Providers), atau pasang ffmpeg dan aktifkan provider "vision" untuk analisis via frame kunci.',
+        );
+        return;
+      }
+      useFfmpegFallback = true;
+    }
+
+    let content =
+      trimmedInput ||
+      (validatedVideos.length > 0
+        ? 'Analisis video berikut sesuai konteks proyek (tampilan, alur, bug, atau poin penting yang terlihat).'
+        : validatedImages.length > 0
+          ? '/ui-review'
+          : '');
     let invokedSkill: SkillDefinition | undefined;
     let isTeamCommand = false;
 
@@ -204,6 +261,7 @@ export class ChatController {
       role: 'user',
       content: promptBody,
       attachments: validatedImages.length > 0 ? validatedImages : undefined,
+      videos: validatedVideos.length > 0 ? validatedVideos : undefined,
       createdAt: new Date().toISOString(),
     };
     session = await this.store.appendMessage(session.id, userMessage);
@@ -243,16 +301,24 @@ export class ChatController {
       }
 
       const enabledProviders = this.configManager.list().filter((p) => p.enabled);
-      const useMultiAgent = shouldUseMultiAgent({
-        mode: executionMode,
-        prompt: content,
-        hasImages: validatedImages.length > 0,
-        hasUrlRefs: urlRefs.length > 0,
-        enabledProviderCount: enabledProviders.length,
-        isTeamCommand,
-      });
+      const hasVideos = validatedVideos.length > 0;
+      const useMultiAgent =
+        !hasVideos &&
+        shouldUseMultiAgent({
+          mode: executionMode,
+          prompt: content,
+          hasImages: validatedImages.length > 0,
+          hasUrlRefs: urlRefs.length > 0,
+          enabledProviderCount: enabledProviders.length,
+          isTeamCommand,
+        });
 
-      if ((isTeamCommand || executionMode === 'multi-agent') && enabledProviders.length < 2) {
+      if (hasVideos && (isTeamCommand || executionMode === 'multi-agent')) {
+        await callbacks.onNotice?.(
+          'info',
+          'Analisis video dijalankan langsung pada rute video/vision kondisional (1 model).',
+        );
+      } else if ((isTeamCommand || executionMode === 'multi-agent') && enabledProviders.length < 2) {
         await callbacks.onNotice?.(
           'info',
           'Mode Multi-Agent membutuhkan minimal 2 provider aktif — otomatis berjalan dengan 1 model.',
@@ -296,9 +362,36 @@ export class ChatController {
         usedSwitchedFrom = teamOutcome.switchedFrom;
         finalAgentTrace = teamOutcome.trace;
       } else {
+        let currentTurnVideos: LlmVideoPart[] | undefined;
+        let extractedFrameImages: LlmImagePart[] = [];
+
+        if (validatedVideos.length > 0) {
+          const video = validatedVideos[0];
+          if (useFfmpegFallback) {
+            const frames = await extractVideoKeyframes(video.filePath);
+            extractedFrameImages = frames.map((f) => ({
+              mimeType: f.mimeType,
+              dataBase64: f.dataBase64,
+            }));
+            await callbacks.onNotice?.(
+              'info',
+              `Tidak ada provider video aktif — mengekstrak ${frames.length} frame kunci dengan ffmpeg untuk dianalisis provider vision.`,
+            );
+          } else {
+            const buf = await readFile(video.filePath);
+            currentTurnVideos = [
+              {
+                mimeType: video.mimeType,
+                dataBase64: buf.toString('base64'),
+              },
+            ];
+          }
+        }
+
         const route = detectRouteRequirement({
           prompt: promptBody,
-          hasImages: validatedImages.length > 0,
+          hasImages: validatedImages.length > 0 || extractedFrameImages.length > 0,
+          hasVideos: Boolean(currentTurnVideos && currentTurnVideos.length > 0),
           quickActionCommand: quickMatch?.action.command,
           hasCodeContext: Boolean(
             (includeSelection && editorCtx?.selectionText) || mentionedFiles.length > 0,
@@ -312,19 +405,34 @@ export class ChatController {
               (m) =>
                 m.id !== assistantMessageId &&
                 !m.error &&
-                (m.content.trim().length > 0 || (m.attachments && m.attachments.length > 0)),
+                (m.content.trim().length > 0 ||
+                  (m.attachments && m.attachments.length > 0) ||
+                  (m.videos && m.videos.length > 0)),
             )
-            .map((m) => ({
-              role: m.role,
-              content: m.content,
-              images:
+            .map((m) => {
+              const isCurrentUserMsg = m.id === userMessage.id;
+              const baseImages: LlmImagePart[] =
                 m.role === 'user' && m.attachments && m.attachments.length > 0
                   ? m.attachments.map((img) => ({
                       mimeType: img.mimeType,
                       dataBase64: img.dataBase64,
                     }))
-                  : undefined,
-            })),
+                  : [];
+              const mergedImages =
+                isCurrentUserMsg && extractedFrameImages.length > 0
+                  ? [...baseImages, ...extractedFrameImages]
+                  : baseImages;
+
+              return {
+                role: m.role,
+                content: m.content,
+                images: mergedImages.length > 0 ? mergedImages : undefined,
+                videos:
+                  isCurrentUserMsg && currentTurnVideos && currentTurnVideos.length > 0
+                    ? currentTurnVideos
+                    : undefined,
+              };
+            }),
         ];
 
         const outcome = await this.failoverManager.executeWithFailover(

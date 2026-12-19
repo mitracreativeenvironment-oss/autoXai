@@ -30,6 +30,8 @@ export interface AgentStepTrace {
 
 export type AllowedImageMimeType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
 
+export type AllowedVideoMimeType = 'video/mp4' | 'video/webm' | 'video/quicktime';
+
 export interface ChatImageAttachment {
   id: string;
   name: string;
@@ -38,11 +40,20 @@ export interface ChatImageAttachment {
   sizeBytes: number;
 }
 
+export interface ChatVideoAttachment {
+  id: string;
+  name: string;
+  mimeType: AllowedVideoMimeType;
+  filePath: string;
+  sizeBytes: number;
+}
+
 export interface ChatMessage {
   id: string;
   role: ChatRole;
   content: string;
   attachments?: ChatImageAttachment[];
+  videos?: ChatVideoAttachment[];
   agentTrace?: AgentStepTrace[];
   createdAt: string;
   providerLabel?: string;

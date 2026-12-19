@@ -11,7 +11,7 @@ import type {
 
 const ACTIVE_SKILLS_KEY = 'autoxai.skills.activeIds.v1';
 const SEEDED_VERSION_KEY = 'autoxai.skills.seededDefaultVersion.v1';
-const DEFAULT_SKILLS_SEED_VERSION = '1.2.0-240skills';
+const DEFAULT_SKILLS_SEED_VERSION = '1.5.0-241skills';
 
 function toSlug(raw: string): string {
   const slug = raw

@@ -138,6 +138,16 @@ export class GeminiAdapter implements ProviderAdapter {
             });
           }
         }
+        if (m.videos && m.videos.length > 0) {
+          for (const vid of m.videos) {
+            parts.push({
+              inlineData: {
+                mimeType: vid.mimeType,
+                data: vid.dataBase64,
+              },
+            });
+          }
+        }
         return {
           role: m.role === 'assistant' ? 'model' : 'user',
           parts,
