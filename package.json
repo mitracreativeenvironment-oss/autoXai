@@ -55,6 +55,21 @@
         "command": "autoxai.rescanWorkspace",
         "title": "Rescan Workspace",
         "category": "autoXai"
+      },
+      {
+        "command": "autoxai.switchProvider",
+        "title": "Switch Active Provider / Model",
+        "category": "autoXai"
+      },
+      {
+        "command": "autoxai.quickSetup",
+        "title": "Quick Setup (Auto-Detect API)",
+        "category": "autoXai"
+      },
+      {
+        "command": "autoxai.testActiveProvider",
+        "title": "Test Active Provider Connection",
+        "category": "autoXai"
       }
     ],
     "configuration": {

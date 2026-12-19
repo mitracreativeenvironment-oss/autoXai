@@ -2,7 +2,7 @@
 
 **autoXai** adalah ekstensi Visual Studio Code untuk penggunaan pribadi/internal yang menggabungkan **manajemen otomatis API AI**, **AI Chat terintegrasi**, **Smart Memory & internal scan proyek**, **Skill AI**, serta **koneksi GitHub berbasis Deploy Key**.
 
-> **Status:** Fase 1 selesai (fondasi proyek siap dijalankan dengan `F5`); menuju rilis `v0.1.0` (file `.vsix` belum dirilis).  
+> **Status:** Fase 1–3 selesai (CRUD Provider AI + Test Koneksi + Failover + AI Chat MVP siap digunakan); menuju rilis `v0.1.0` (file `.vsix` belum dirilis).  
 > Detail arsitektur, roadmap, dan keputusan teknis ada di [doc/PLANNING.md](./doc/PLANNING.md).
 
 ---

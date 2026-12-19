@@ -1,0 +1,164 @@
+import type { ProviderTestResult } from '../shared/providers';
+import { classifyHttpError, classifyUnknownError, fetchWithTimeout } from './errors';
+import { fetchStreamWithTimeout, readSseDataLines } from './streamHelpers';
+import type { AdapterProfile, ProviderAdapter, StreamChatOptions } from './types';
+
+function buildHeaders(
+  profile: AdapterProfile,
+  apiKey?: string,
+  contentType?: string,
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    Accept: contentType ? 'text/event-stream, application/json' : 'application/json',
+    ...profile.customHeaders,
+  };
+  if (contentType) {
+    headers['Content-Type'] = contentType;
+  }
+  if (apiKey) {
+    headers['x-goog-api-key'] = apiKey;
+  }
+  return headers;
+}
+
+export class GeminiAdapter implements ProviderAdapter {
+  public readonly type = 'gemini' as const;
+
+  public async listModels(profile: AdapterProfile, apiKey?: string): Promise<string[]> {
+    const response = await fetchWithTimeout(
+      `${profile.baseUrl}/models`,
+      { method: 'GET', headers: buildHeaders(profile, apiKey) },
+      profile.timeoutMs,
+    );
+    if (!response.ok) {
+      const body = await response.text().catch(() => '');
+      throw classifyHttpError(response.status, body, response.headers.get('retry-after'));
+    }
+    const payload = (await response.json()) as {
+      models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+    };
+    const names = Array.isArray(payload.models)
+      ? payload.models
+          .filter((m) => {
+            if (!m.supportedGenerationMethods || m.supportedGenerationMethods.length === 0) {
+              return true;
+            }
+            return m.supportedGenerationMethods.includes('generateContent');
+          })
+          .map((m) => (typeof m.name === 'string' ? m.name.replace(/^models\//, '').trim() : ''))
+          .filter(Boolean)
+      : [];
+    return Array.from(new Set(names)).sort((a, b) => a.localeCompare(b));
+  }
+
+  public async testConnection(
+    profile: AdapterProfile,
+    apiKey?: string,
+  ): Promise<ProviderTestResult> {
+    const started = Date.now();
+    try {
+      if (!apiKey) {
+        return {
+          ok: false,
+          latencyMs: 0,
+          message: 'API key Gemini belum diisi.',
+          models: [],
+          testedAt: new Date().toISOString(),
+        };
+      }
+      const models = await this.listModels(profile, apiKey);
+      const latencyMs = Date.now() - started;
+      return {
+        ok: true,
+        latencyMs,
+        statusCode: 200,
+        message: `Terhubung ke Gemini (${latencyMs} ms). ${models.length} model ditemukan.`,
+        models,
+        testedAt: new Date().toISOString(),
+      };
+    } catch (err) {
+      const classified = classifyUnknownError(err, profile.timeoutMs);
+      return {
+        ok: false,
+        latencyMs: Date.now() - started,
+        statusCode: classified.statusCode,
+        message: classified.message,
+        models: [],
+        testedAt: new Date().toISOString(),
+      };
+    }
+  }
+
+  public async streamChat(
+    profile: AdapterProfile,
+    options: StreamChatOptions,
+    apiKey?: string,
+  ): Promise<{ model: string }> {
+    const model = (options.model?.trim() || profile.defaultModel.trim()).replace(/^models\//, '');
+    if (!model) {
+      throw new Error(`Model default belum diatur untuk provider "${profile.label}".`);
+    }
+
+    const systemTexts = options.messages
+      .filter((m) => m.role === 'system' && m.content.trim())
+      .map((m) => m.content.trim());
+
+    const contents = options.messages
+      .filter((m) => m.role !== 'system')
+      .map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }],
+      }));
+
+    const payload: Record<string, unknown> = { contents };
+    if (systemTexts.length > 0) {
+      payload.systemInstruction = {
+        parts: [{ text: systemTexts.join('\n\n') }],
+      };
+    }
+
+    const { response, clear } = await fetchStreamWithTimeout(
+      `${profile.baseUrl}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
+      {
+        method: 'POST',
+        headers: buildHeaders(profile, apiKey, 'application/json'),
+        body: JSON.stringify(payload),
+      },
+      profile.timeoutMs,
+      options.signal,
+    );
+
+    try {
+      if (!response.ok) {
+        const body = await response.text().catch(() => '');
+        throw classifyHttpError(response.status, body, response.headers.get('retry-after'));
+      }
+      if (!response.body) {
+        throw new Error('Respons streaming kosong dari Gemini.');
+      }
+
+      await readSseDataLines(response.body, (data) => {
+        try {
+          const parsed = JSON.parse(data) as {
+            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          };
+          const parts = parsed.candidates?.[0]?.content?.parts;
+          if (!Array.isArray(parts)) {
+            return;
+          }
+          for (const part of parts) {
+            if (typeof part.text === 'string' && part.text) {
+              options.onChunk(part.text);
+            }
+          }
+        } catch {
+          // Ignore malformed chunk
+        }
+      });
+
+      return { model };
+    } finally {
+      clear();
+    }
+  }
+}

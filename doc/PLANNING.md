@@ -4,7 +4,7 @@ Dokumen perencanaan, arsitektur, roadmap, dan keputusan teknis untuk pengembanga
 
 > Untuk ringkasan proyek dan panduan penggunaan, lihat [README.md](../README.md).
 >
-> **Status:** Fase 1 selesai (`Ready for Phase 2`) — fondasi ekstensi & shell Webview sudah ter-build.
+> **Status:** Fase 1–3 selesai (`Ready for Phase 4` / Milestone `v0.1.0`) — CRUD Provider AI, Test Koneksi, Failover, & AI Chat MVP sudah ter-build.
 
 ---
 
@@ -191,19 +191,19 @@ autoXai/
 - [ ] Pastikan ekstensi berjalan mulus di *Extension Development Host* (`F5`) *(siap diuji manual oleh pengguna)*
 
 ### Fase 2 — Pengaturan Otomatis API AI & Auto Pindah Model (MVP)
-- [ ] Implementasi `ApiConfigManager` berbasis `SecretStorage`
-- [ ] UI & perintah **CRUD Provider AI** (tambah, lihat, edit, hapus, aktif/nonaktif) dengan adapter native untuk **OpenAI-compatible (termasuk xAI/Grok), Gemini, Anthropic, dan Ollama**
-- [ ] Tombol **Test Koneksi API** (status berhasil/gagal, latency `ms`, pesan error jelas) & auto-fetch daftar model
-- [ ] Wizard *Quick Setup* untuk deteksi awal konfigurasi (env var / profil tersimpan)
-- [ ] Implementasi `ModelFailoverManager` (fallback chain, deteksi `429`/`5xx`/timeout, cooldown, notifikasi)
-- [ ] Perpindahan profil/model cepat dari Status Bar dan Command Palette
+- [x] Implementasi `ApiConfigManager` berbasis `SecretStorage`
+- [x] UI & perintah **CRUD Provider AI** (tambah, lihat, edit, hapus, aktif/nonaktif) dengan adapter native untuk **OpenAI-compatible (termasuk xAI/Grok), Gemini, Anthropic, dan Ollama**
+- [x] Tombol **Test Koneksi API** (status berhasil/gagal, latency `ms`, pesan error jelas) & auto-fetch daftar model
+- [x] Wizard *Quick Setup* untuk deteksi awal konfigurasi (env var / `.env` / Ollama lokal)
+- [x] Implementasi `ModelFailoverManager` (fallback chain, deteksi `429`/`5xx`/timeout, cooldown, notifikasi)
+- [x] Perpindahan profil/model cepat dari Status Bar dan Command Palette
 
 ### Fase 3 — AI Chat (MVP)
-- [ ] Bangun Webview panel AI Chat yang mengikuti tema VS Code
-- [ ] Hubungkan Webview ke Extension Host melalui `postMessage`
-- [ ] Implementasi streaming response + integrasi failover saat request gagal
-- [ ] Rendering Markdown & blok kode + tombol aksi cepat (*Copy*, *Insert*, *Replace*)
-- [ ] Penyimpanan riwayat percakapan lokal & tombol *New Chat*
+- [x] Bangun Webview panel AI Chat yang mengikuti tema VS Code
+- [x] Hubungkan Webview ke Extension Host melalui `postMessage`
+- [x] Implementasi streaming response (`SSE` / `NDJSON` di 4 adapter native) + integrasi failover saat request gagal (beserta tombol *Hentikan*)
+- [x] Rendering Markdown aman & blok kode + tombol aksi cepat (*Copy*, *Insert*, *Replace* dengan konfirmasi modal)
+- [x] Penyimpanan riwayat percakapan lokal per-workspace & tombol *New Chat* / pindah / hapus sesi
 
 ### Fase 4 — Smart Memory, Internal Scan & Skill AI
 - [ ] Implementasi `WorkspaceScanner` untuk memindai folder pekerjaan saat ini (cek memory, skill, & koneksi GitHub)
@@ -315,6 +315,10 @@ autoXai/
   - `dist/webview.css` (`3.3 KB`)
   - `dist/webview.js` (`227.9 KB`)
 - **Langkah berikutnya**: uji manual lewat `F5` (opsional), lalu mulai **Fase 2 — CRUD Provider AI, Test Koneksi API, 4 adapter native, dan `ModelFailoverManager`**.
+- **Fase 2 selesai**: `ApiConfigManager` (`SecretStorage`), `autoDetect` (env var, `.env` read-only, Ollama lokal), 4 adapter native (`openai-compatible`, `gemini`, `anthropic`, `ollama`), `ModelFailoverManager` (fallback chain, cooldown, notifikasi otomatis, log non-sensitif), command cepat Status Bar/Palette, dan tab Webview **Providers** (CRUD + Test Koneksi + Quick Setup). `npm run verify` lulus tanpa error/warning.
+- **Langkah berikutnya**: uji manual CRUD & Test Koneksi lewat `F5` (opsional), lalu mulai **Fase 3 — AI Chat (MVP) dengan streaming response & integrasi failover**.
+- **Fase 3 selesai**: streaming `SSE`/`NDJSON` pada ke-4 adapter native, `ChatStore` (riwayat per-workspace), `ChatController` terintegrasi `ModelFailoverManager` (+ `reset` chunk parsial saat failover & dukungan cancel), `editorContext` (*Copy*, *Insert*, *Replace* dengan konfirmasi modal + lampirkan seleksi aktif), `MarkdownContent.tsx` aman (tanpa `dangerouslySetInnerHTML`), dan `ChatTab.tsx`. `npm run verify` lulus tanpa error/warning (`dist/extension.js` `43.9 KB`, `dist/webview.css` `11.0 KB`, `dist/webview.js` `251.2 KB`).
+- **Langkah berikutnya**: lanjut **Fase 4 — Smart Memory, Internal Scan (`.autoxai/`), dan Skill AI (Markdown)**.
 
 ---
 
