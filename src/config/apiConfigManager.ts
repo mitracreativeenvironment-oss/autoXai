@@ -136,6 +136,27 @@ export class ApiConfigManager implements vscode.Disposable {
     return key && key.trim().length > 0 ? key.trim() : undefined;
   }
 
+  public async restoreProvider(profile: ProviderProfile, apiKey?: string): Promise<void> {
+    const records = this.readRecords().filter((r) => r.id !== profile.id);
+    const hasApiKey = Boolean(apiKey && apiKey.trim().length > 0);
+    if (hasApiKey && apiKey) {
+      await this.context.secrets.store(`${SECRET_KEY_PREFIX}${profile.id}`, apiKey.trim());
+    }
+    const record: StoredProviderRecord = {
+      ...profile,
+      models: [...profile.models],
+      customHeaders: { ...profile.customHeaders },
+      hasApiKey: hasApiKey || profile.hasApiKey,
+      apiKeyHint: hasApiKey && apiKey ? buildKeyHint(apiKey) : profile.apiKeyHint,
+    };
+    records.push(record);
+    const normalized = records
+      .sort((a, b) => a.priority - b.priority)
+      .map((r, index) => ({ ...r, priority: index }));
+    await this.writeRecords(normalized);
+    this.changeEmitter.fire();
+  }
+
   public async save(input: ProviderInput): Promise<ProviderProfile> {
     const label = input.label.trim();
     if (!label) {

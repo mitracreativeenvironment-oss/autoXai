@@ -2,7 +2,7 @@
 
 **autoXai** adalah ekstensi Visual Studio Code untuk penggunaan pribadi/internal yang menggabungkan **manajemen otomatis API AI**, **AI Chat terintegrasi**, **Smart Memory & internal scan proyek**, **Skill AI**, serta **koneksi GitHub berbasis Deploy Key**.
 
-> **Status:** Rilis **`v1.0.1`** — seluruh 5 tab utama & Fase 1–7 selesai, perbaikan streaming Ollama `qwen3:8b` (`thinking` + idle timeout).  
+> **Status:** Rilis **`v1.1.0`** — termasuk Backup & Restore terenkripsi (`.axbk`), dukungan Ollama `qwen3:8b`, dan respons default yang lebih bersih.  
 > Detail arsitektur, roadmap, dan keputusan teknis ada di [doc/PLANNING.md](./doc/PLANNING.md).
 
 ---
@@ -60,7 +60,7 @@
 
 ### Instal melalui Terminal (CLI)
 ```bash
-code --install-extension autoxai-1.0.1.vsix
+code --install-extension autoxai-1.1.0.vsix
 ```
 
 ### Uninstall
@@ -103,6 +103,7 @@ Tekan **`F5`** di VS Code pada folder proyek ini untuk membuka *Extension Develo
 - **Isolasi SSH lokal** menggunakan `core.sshCommand` / `GIT_SSH_COMMAND` tanpa menimpa konfigurasi SSH global.
 - **Konfirmasi wajib** sebelum aksi tulis/perubahan kode penting atau `git push`.
 - **Tanpa telemetri** — data hanya dikirim ke endpoint AI yang dikonfigurasi pengguna.
+- **Backup & Restore terenkripsi (`.axbk`)** — file ekspor lintas perangkat dienkripsi dengan `AES-256-GCM` + `scrypt` + passphrase pengguna sehingga API key dan private key SSH tetap aman.
 
 ---
 

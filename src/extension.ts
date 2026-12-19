@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { BackupService } from './backup/backupService';
 import { ChatController } from './chat/chatController';
 import { ChatStore } from './chat/chatStore';
 import { registerCommands } from './commands';
@@ -34,6 +35,18 @@ export function activate(context: vscode.ExtensionContext): void {
   const memoryStore = new TaskMemoryStore(context);
   const skillManager = new SkillManager(context);
   const githubManager = new GitHubDeployKeyManager(context);
+  const appVersion =
+    typeof context.extension.packageJSON?.version === 'string'
+      ? context.extension.packageJSON.version
+      : '1.0.0';
+  const backupService = new BackupService({
+    appVersion,
+    configManager,
+    memoryStore,
+    skillManager,
+    githubManager,
+    workspaceScanner,
+  });
   const chatStore = new ChatStore(context);
   const chatController = new ChatController(
     chatStore,
@@ -102,6 +115,7 @@ export function activate(context: vscode.ExtensionContext): void {
     configManager,
     failoverManager,
     workspaceScanner,
+    backupService,
   );
 }
 

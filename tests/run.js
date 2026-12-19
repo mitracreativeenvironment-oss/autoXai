@@ -9,6 +9,7 @@ const testFiles = [
   'tests/errors.test.ts',
   'tests/githubUrl.test.ts',
   'tests/sensitiveFiles.test.ts',
+  'tests/backup.test.ts',
 ];
 
 const outDir = join(__dirname, '..', 'dist-test');

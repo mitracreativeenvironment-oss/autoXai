@@ -436,6 +436,12 @@ export function App() {
             }
             onClearCooldowns={() => postToHost({ type: 'providers:clearCooldowns' })}
             onResetStats={() => postToHost({ type: 'providers:resetStats' })}
+            onBackupData={() =>
+              postToHost({ type: 'runCommand', command: 'autoxai.backupData' })
+            }
+            onRestoreData={() =>
+              postToHost({ type: 'runCommand', command: 'autoxai.restoreData' })
+            }
           />
         )}
       </main>

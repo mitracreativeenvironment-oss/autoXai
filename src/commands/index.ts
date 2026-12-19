@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import type { BackupService } from '../backup/backupService';
+import { MIN_BACKUP_PASSPHRASE_LENGTH } from '../backup/crypto';
 import type { ApiConfigManager } from '../config/apiConfigManager';
 import { detectProviderConfigs } from '../config/autoDetect';
 import type { ModelFailoverManager } from '../providers/failoverManager';
@@ -18,6 +20,7 @@ export function registerCommands(
   configManager: ApiConfigManager,
   failoverManager: ModelFailoverManager,
   workspaceScanner: WorkspaceScanner,
+  backupService: BackupService,
 ): void {
   const openPanel = vscode.commands.registerCommand('autoxai.openPanel', async () => {
     await mainViewProvider.revealTab('chat');
@@ -188,6 +191,16 @@ export function registerCommands(
         description: 'Pindai ulang folder .autoxai/',
         action: { kind: 'command', command: 'autoxai.rescanWorkspace' },
       },
+      {
+        label: '$(cloud-download) Backup Data (.axbk)',
+        description: 'Ekspor terenkripsi (provider, API key, memory, skill, GitHub key)',
+        action: { kind: 'command', command: 'autoxai.backupData' },
+      },
+      {
+        label: '$(cloud-upload) Restore Data (.axbk)',
+        description: 'Pulihkan backup terenkripsi di perangkat lain',
+        action: { kind: 'command', command: 'autoxai.restoreData' },
+      },
     ];
 
     const selected = await vscode.window.showQuickPick(items, {
@@ -251,6 +264,105 @@ export function registerCommands(
     await mainViewProvider.runQuickChatAction('/test');
   });
 
+  const backupData = vscode.commands.registerCommand('autoxai.backupData', async () => {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const targetUri = await vscode.window.showSaveDialog({
+      title: 'Simpan Backup Terenkripsi autoXai (.axbk)',
+      defaultUri: vscode.Uri.file(`autoxai-backup-${dateStamp}.axbk`),
+      filters: { 'autoXai Encrypted Backup': ['axbk'] },
+    });
+    if (!targetUri) {
+      return;
+    }
+
+    const passphrase = await vscode.window.showInputBox({
+      title: 'Passphrase Backup autoXai (1/2)',
+      prompt: `Masukkan passphrase enkripsi (minimal ${MIN_BACKUP_PASSPHRASE_LENGTH} karakter). Simpan baik-baik untuk restore di perangkat lain.`,
+      password: true,
+      ignoreFocusOut: true,
+      validateInput: (val) =>
+        val.length < MIN_BACKUP_PASSPHRASE_LENGTH
+          ? `Minimal ${MIN_BACKUP_PASSPHRASE_LENGTH} karakter.`
+          : undefined,
+    });
+    if (!passphrase) {
+      return;
+    }
+
+    const confirmPass = await vscode.window.showInputBox({
+      title: 'Konfirmasi Passphrase Backup (2/2)',
+      prompt: 'Ulangi passphrase backup yang sama.',
+      password: true,
+      ignoreFocusOut: true,
+      validateInput: (val) => (val !== passphrase ? 'Passphrase tidak cocok.' : undefined),
+    });
+    if (!confirmPass) {
+      return;
+    }
+
+    try {
+      const summary = await backupService.exportToFile(targetUri.fsPath, passphrase);
+      void vscode.window.showInformationMessage(
+        `autoXai Backup berhasil! (${summary.providersCount} provider, ${summary.apiKeysCount} API key, ${summary.skillsCount} skill, ${summary.githubCount} koneksi GitHub, ${summary.sshKeysCount} SSH key${summary.memoryIncluded ? ', + memory' : ''})`,
+      );
+    } catch (err) {
+      void vscode.window.showErrorMessage(
+        `autoXai Backup gagal: ${err instanceof Error ? err.message : 'Kesalahan tidak diketahui.'}`,
+      );
+    }
+  });
+
+  const restoreData = vscode.commands.registerCommand('autoxai.restoreData', async () => {
+    const picked = await vscode.window.showOpenDialog({
+      title: 'Pilih File Backup Terenkripsi autoXai (.axbk)',
+      canSelectFiles: true,
+      canSelectFolders: false,
+      canSelectMany: false,
+      filters: { 'autoXai Encrypted Backup': ['axbk'] },
+    });
+    if (!picked?.[0]) {
+      return;
+    }
+
+    const passphrase = await vscode.window.showInputBox({
+      title: 'Passphrase Restore Backup autoXai',
+      prompt: 'Masukkan passphrase saat file backup ini dibuat.',
+      password: true,
+      ignoreFocusOut: true,
+    });
+    if (!passphrase) {
+      return;
+    }
+
+    const confirm = await vscode.window.showWarningMessage(
+      'Pulihkan backup autoXai ini? Provider, API key, memory, skill, dan koneksi GitHub (termasuk key SSH ke ~/.ssh/) akan dipulihkan.',
+      { modal: true },
+      'Restore',
+    );
+    if (confirm !== 'Restore') {
+      return;
+    }
+
+    try {
+      const summary = await backupService.restoreFromFile(picked[0].fsPath, passphrase);
+      const report = await workspaceScanner.scan();
+      await mainViewProvider.pushScanReport(report);
+      await mainViewProvider.pushProvidersSnapshot();
+      await mainViewProvider.pushMemorySnapshot();
+      await mainViewProvider.pushSkillsSnapshot();
+      await mainViewProvider.pushGitHubSnapshot();
+      await mainViewProvider.pushStatus();
+
+      void vscode.window.showInformationMessage(
+        `autoXai Restore berhasil! (${summary.providersCount} provider, ${summary.apiKeysCount} API key, ${summary.skillsCount} skill, ${summary.githubCount} koneksi GitHub, ${summary.sshKeysCount} SSH key${summary.memoryIncluded ? ', + memory' : ''})`,
+      );
+    } catch (err) {
+      void vscode.window.showErrorMessage(
+        `autoXai Restore gagal: ${err instanceof Error ? err.message : 'Passphrase salah atau file rusak.'}`,
+      );
+    }
+  });
+
   context.subscriptions.push(
     openPanel,
     switchProvider,
@@ -262,5 +374,7 @@ export function registerCommands(
     refactorSelection,
     fixSelection,
     testSelection,
+    backupData,
+    restoreData,
   );
 }

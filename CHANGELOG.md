@@ -6,6 +6,19 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-19
+
+### Added
+- **Backup & Restore Terenkripsi Khusus `autoXai` (`.axbk`)**:
+  - Format biner khusus `AXBK` terenkripsi **`AES-256-GCM`** dengan derivasi kunci **`scrypt`** (`domain context` + salt acak 32 byte + IV 12 byte + authTag 16 byte) dan passphrase wajib (minimal 8 karakter).
+  - Mencakup **seluruh data**: profil provider + **API key** (`SecretStorage`), **Smart Memory** (`memory.md`, `active-task.md`, pinned notes, status pause), **Skill AI** (global & proyek), serta koneksi **GitHub Deploy Key** (+ passphrase & isi file private/public key SSH).
+  - Saat *restore* di perangkat lain, file SSH key otomatis diarahkan ke folder `~/.ssh/` perangkat tujuan (dengan perlindungan agar tidak menimpa file kunci berbeda yang sudah ada).
+  - Tersedia di tab **Providers**, **Quick Menu**, dan Command Palette (`Backup Data` / `Restore Data`).
+  - Ditambahkan 4 unit test enkripsi/dekripsi backup (`tests/backup.test.ts` — total 17/17 lulus).
+
+### Changed
+- **Jawaban default AI lebih netral & rapi**: system prompt diperbarui agar tidak menyebut VS Code, nama provider, maupun nama model kecuali pengguna memintanya; label header pesan chat & footer composer disederhanakan (info provider/model tetap tersedia lewat tooltip saat di-hover).
+
 ## [1.0.1] - 2026-12-19
 
 ### Fixed

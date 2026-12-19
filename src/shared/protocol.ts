@@ -48,7 +48,14 @@ export interface ProvidersSnapshotPayload {
 export type WebviewToHostMessage =
   | { type: 'ready' }
   | { type: 'requestStatus' }
-  | { type: 'runCommand'; command: 'autoxai.rescanWorkspace' | 'autoxai.showQuickMenu' }
+  | {
+      type: 'runCommand';
+      command:
+        | 'autoxai.rescanWorkspace'
+        | 'autoxai.showQuickMenu'
+        | 'autoxai.backupData'
+        | 'autoxai.restoreData';
+    }
   | { type: 'providers:load' }
   | { type: 'providers:save'; input: ProviderInput }
   | { type: 'providers:delete'; id: string }

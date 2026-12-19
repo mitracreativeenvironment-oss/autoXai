@@ -169,29 +169,24 @@ export function ChatTab({
         {messages.length === 0 ? (
           <div className="card empty-card">
             <p className="card-summary">
-              Mulai percakapan dengan <strong>autoXai</strong> untuk diskusi kode, debugging,
-              refactoring, atau dokumentasi.
+              Mulai percakapan dengan <strong>autoXai</strong> untuk membantu pekerjaan, coding,
+              debugging, refactoring, atau dokumentasi.
             </p>
-            {activeProviderLabel && (
-              <p className="muted-text">
-                Provider aktif: <strong>{activeProviderLabel}</strong>
-                {activeModel ? ` · ${activeModel}` : ''}
-              </p>
-            )}
           </div>
         ) : (
           messages.map((msg) => (
             <article key={msg.id} className={`chat-msg chat-msg-${msg.role}`}>
               <div className="msg-head">
-                <strong className="msg-role">
+                <strong
+                  className="msg-role"
+                  title={
+                    msg.role === 'assistant' && (msg.providerLabel || msg.model)
+                      ? `${msg.providerLabel ?? ''}${msg.model ? ` · ${msg.model}` : ''}`
+                      : undefined
+                  }
+                >
                   {msg.role === 'user' ? 'Kamu' : 'autoXai'}
                 </strong>
-                {msg.role === 'assistant' && (msg.providerLabel || msg.model) && (
-                  <span className="msg-meta">
-                    {msg.providerLabel ?? ''}
-                    {msg.model ? ` · ${msg.model}` : ''}
-                  </span>
-                )}
                 {msg.switchedFrom && (
                   <span className="badge badge-warn">
                     Fallback dari {msg.switchedFrom}
@@ -313,10 +308,15 @@ export function ChatTab({
         />
 
         <div className="composer-footer">
-          <span className="muted-text ellipsis">
-            {activeProviderLabel
-              ? `${activeProviderLabel}${activeModel ? ` · ${activeModel}` : ''}`
-              : 'Belum ada provider'}
+          <span
+            className="muted-text ellipsis"
+            title={
+              activeProviderLabel
+                ? `${activeProviderLabel}${activeModel ? ` · ${activeModel}` : ''}`
+                : undefined
+            }
+          >
+            {hasProvider ? 'Siap' : 'Belum ada provider'}
           </span>
           {snapshot.isGenerating ? (
             <button type="button" className="btn btn-small btn-danger" onClick={onStop}>

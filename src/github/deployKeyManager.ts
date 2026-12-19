@@ -122,6 +122,23 @@ export class GitHubDeployKeyManager implements vscode.Disposable {
     return this.list().find((c) => c.id === id);
   }
 
+  public async getPassphrase(id: string): Promise<string | undefined> {
+    const value = await this.context.secrets.get(`${PASSPHRASE_PREFIX}${id}`);
+    return value && value.length > 0 ? value : undefined;
+  }
+
+  public async restoreConnection(
+    profile: GitHubConnectionProfile,
+    passphrase?: string,
+  ): Promise<void> {
+    const remaining = this.list().filter((c) => c.id !== profile.id);
+    if (passphrase && passphrase.length > 0) {
+      await this.context.secrets.store(`${PASSPHRASE_PREFIX}${profile.id}`, passphrase);
+    }
+    await this.writeAll([...remaining, { ...profile, hasPassphrase: Boolean(passphrase) }]);
+    this.changeEmitter.fire();
+  }
+
   public async getSnapshot(): Promise<GitHubSnapshotPayload> {
     const folder = vscode.workspace.workspaceFolders?.[0];
     let workspaceRepoUrl: string | null = null;

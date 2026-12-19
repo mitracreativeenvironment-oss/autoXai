@@ -36,7 +36,7 @@ export interface ChatStreamCallbacks {
 }
 
 const BASE_SYSTEM_PROMPT =
-  'Kamu adalah autoXai, asisten AI coding & produktivitas kerja di dalam VS Code. Jawablah ringkas, jelas, dan akurat dalam bahasa yang sama dengan pengguna. Gunakan blok kode Markdown berlabel bahasa saat menampilkan kode.';
+  'Kamu adalah autoXai, asisten AI untuk membantu pekerjaan dan produktivitas. Jawablah ringkas, natural, jelas, dan akurat dalam bahasa yang sama dengan pengguna. Jangan menyebut VS Code, nama provider, atau nama model kecuali pengguna menanyakannya secara eksplisit. Gunakan blok kode Markdown berlabel bahasa saat menampilkan kode.';
 
 export class ChatController {
   private activeAbort: AbortController | null = null;

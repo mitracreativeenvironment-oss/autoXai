@@ -4,7 +4,7 @@ Dokumen perencanaan, arsitektur, roadmap, dan keputusan teknis untuk pengembanga
 
 > Untuk ringkasan proyek dan panduan penggunaan, lihat [README.md](../README.md).
 >
-> **Status:** Rilis **`v1.0.0`** selesai (Fase 1–7 rampung, audit keamanan & 13 unit test lulus, tag `v1.0.0`).
+> **Status:** Rilis **`v1.1.0`** selesai (tambah Backup & Restore terenkripsi `.axbk` + perbaikan prompt default).
 
 ---
 
@@ -325,6 +325,8 @@ autoXai/
 - **Fase 6 selesai**: `quickActions.ts` (`/explain`, `/refactor`, `/fix`, `/test`, `/doc` + submenu klik kanan editor `autoXai`), `fileMentions.ts` (`@file` autocomplete, blokir traversal & file sensitif, batas ukuran, sanitasi), perlindungan file sensitif pada konteks editor otomatis, serta statistik reliabilitas & latensi di `ModelFailoverManager` dan `ProvidersTab.tsx`. `npm run verify` lulus tanpa error/warning (`dist/extension.js` `87.6 KB`, `dist/webview.css` `12.9 KB`, `dist/webview.js` `272.0 KB`).
 - **Langkah berikutnya**: lanjut **Fase 7 — Pengujian, Audit Keamanan, Packaging `.vsix`, Tag & Release**.
 - **Fase 7 & rilis `v1.0.0` selesai**: 13/13 unit test otomatis lulus (`node:test` + `esbuild`, sekaligus memperbaiki bug `startsWith('node_modules/')` pada `isSensitiveFilePath`), audit keamanan kode sumber bersih, `package.json` naik ke `1.0.0`, `CHANGELOG.md` & `README.md` diperbarui, `.vscodeignore` mengecualikan `tests/` & `.autoxai/`, serta tag `v1.0.0` + paket `autoxai-1.0.0.vsix` dibuat.
+- **Rilis `v1.0.1`**: idle timeout streaming di 4 adapter, timeout minimum Ollama `180s`, dukungan `message.thinking` (`qwen3:8b`), fallback JSON non-stream, deteksi error di SSE/NDJSON, dan dropdown pilih model hasil Test Koneksi.
+- **Rilis `v1.1.0`**: jawaban default AI & UI chat dibuat bersih (tidak menyebut VS Code/provider/model kecuali diminta), serta fitur **Backup & Restore Terenkripsi (`.axbk`)** (`AES-256-GCM` + `scrypt` + passphrase wajib) mencakup provider, API key, memory, skill, dan koneksi/key SSH GitHub (17/17 unit test lulus).
 
 ---
 

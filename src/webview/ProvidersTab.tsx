@@ -35,6 +35,8 @@ export interface ProvidersTabProps {
   onImportDetected: (candidateId: string) => void;
   onClearCooldowns: () => void;
   onResetStats: () => void;
+  onBackupData: () => void;
+  onRestoreData: () => void;
 }
 
 interface FormState {
@@ -163,6 +165,8 @@ export function ProvidersTab({
   onImportDetected,
   onClearCooldowns,
   onResetStats,
+  onBackupData,
+  onRestoreData,
 }: ProvidersTabProps) {
   const [form, setForm] = useState<FormState | null>(null);
   const [showDetected, setShowDetected] = useState(false);
@@ -708,6 +712,22 @@ export function ProvidersTab({
           )}
         </section>
       )}
+
+      <section className="card compact-card">
+        <h3 className="section-title">Backup &amp; Restore Terenkripsi (.axbk)</h3>
+        <p className="muted-text">
+          Mencakup provider, API key, memory, skill, dan koneksi/key SSH GitHub (AES-256-GCM +
+          passphrase) untuk dipindahkan ke perangkat lain.
+        </p>
+        <div className="form-actions">
+          <button type="button" className="btn btn-secondary" onClick={onBackupData}>
+            Backup (.axbk)
+          </button>
+          <button type="button" className="btn btn-primary" onClick={onRestoreData}>
+            Restore (.axbk)
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
