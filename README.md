@@ -2,8 +2,8 @@
 
 **autoXai** adalah ekstensi Visual Studio Code untuk penggunaan pribadi/internal yang menggabungkan **manajemen otomatis API AI**, **AI Chat terintegrasi**, **Smart Memory & internal scan proyek**, **Skill AI**, serta **koneksi GitHub berbasis Deploy Key**.
 
-> **Status:** Dalam tahap pengembangan menuju rilis `v0.1.0` (file `.vsix` belum dirilis).  
-> Detail arsitektur, roadmap, dan keputusan teknis ada di [PLANNING.md](./PLANNING.md).
+> **Status:** Fase 1 selesai (fondasi proyek siap dijalankan dengan `F5`); menuju rilis `v0.1.0` (file `.vsix` belum dirilis).  
+> Detail arsitektur, roadmap, dan keputusan teknis ada di [doc/PLANNING.md](./doc/PLANNING.md).
 
 ---
 
@@ -67,10 +67,20 @@ code --install-extension autoxai-X.Y.Z.vsix
 - Lewat VS Code UI: buka **Extensions** → cari `autoXai` → klik **Uninstall**.
 - Lewat Terminal:
   ```bash
-  code --uninstall-extension <publisher>.autoxai
+  code --uninstall-extension mitracreativeenvironment-oss.autoxai
   ```
 
-> `<publisher>` akan dilengkapi setelah `package.json` dibuat pada Fase 1.
+---
+
+## 💻 Pengembangan Lokal
+
+```bash
+npm install
+npm run verify   # typecheck (extension + webview), eslint, build production
+npm run watch    # mode watch saat coding
+```
+
+Tekan **`F5`** di VS Code pada folder proyek ini untuk membuka *Extension Development Host* dan mencoba panel `autoXai` di Activity Bar maupun Status Bar.
 
 ---
 
@@ -96,7 +106,8 @@ code --install-extension autoxai-X.Y.Z.vsix
 
 ## 📚 Dokumentasi
 
-- [PLANNING.md](./PLANNING.md) — Dokumen perencanaan lengkap, arsitektur, struktur proyek, roadmap Fase 1–7, dan daftar keputusan teknis.
+- [doc/PLANNING.md](./doc/PLANNING.md) — Dokumen perencanaan lengkap, arsitektur, struktur proyek, roadmap Fase 1–7, dan daftar keputusan teknis.
+- [CHANGELOG.md](./CHANGELOG.md) — Catatan perubahan per versi.
 - Repositori: https://github.com/mitracreativeenvironment-oss/autoXai
 
 ---

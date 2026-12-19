@@ -1,0 +1,17 @@
+.vscode/**
+.vscode-test/**
+src/**
+node_modules/**
+media/*.psd
+.gitignore
+.git/**
+tsconfig.json
+tsconfig.webview.json
+esbuild.js
+eslint.config.mjs
+doc/**
+PLANNING.md
+**/*.map
+**/*.ts
+**/*.tsx
+!dist/**

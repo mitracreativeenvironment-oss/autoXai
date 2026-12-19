@@ -1,0 +1,105 @@
+{
+  "name": "autoxai",
+  "displayName": "autoXai",
+  "description": "Pengaturan otomatis API AI (CRUD + failover), AI Chat, Smart Memory (.autoxai/), Skill AI, dan koneksi GitHub berbasis Deploy Key.",
+  "version": "0.1.0",
+  "publisher": "mitracreativeenvironment-oss",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mitracreativeenvironment-oss/autoXai.git"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "autoxai-sidebar",
+          "title": "autoXai",
+          "icon": "media/autoxai-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "autoxai-sidebar": [
+        {
+          "type": "webview",
+          "id": "autoxai.mainView",
+          "name": "autoXai"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "autoxai.openPanel",
+        "title": "Open Panel",
+        "category": "autoXai"
+      },
+      {
+        "command": "autoxai.showQuickMenu",
+        "title": "Show Quick Menu",
+        "category": "autoXai"
+      },
+      {
+        "command": "autoxai.rescanWorkspace",
+        "title": "Rescan Workspace",
+        "category": "autoXai"
+      }
+    ],
+    "configuration": {
+      "title": "autoXai",
+      "properties": {
+        "autoxai.autoFailover": {
+          "type": "boolean",
+          "default": true,
+          "description": "Otomatis berpindah ke model/provider cadangan saat terjadi kendala lalu menampilkan notifikasi."
+        },
+        "autoxai.autoCreateWorkspaceFolder": {
+          "type": "boolean",
+          "default": true,
+          "description": "Otomatis membuat folder .autoxai/ di setiap proyek yang dibuka jika belum tersedia."
+        },
+        "autoxai.gitignoreMemory": {
+          "type": "boolean",
+          "default": true,
+          "description": "Otomatis menambahkan .autoxai/memory/ ke .gitignore (pribadi)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.js",
+    "build:prod": "node esbuild.js --production",
+    "watch": "node esbuild.js --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.webview.json",
+    "lint": "eslint src esbuild.js",
+    "verify": "npm run typecheck && npm run lint && npm run build:prod",
+    "package": "npm run verify && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/vscode": "^1.90.0",
+    "esbuild": "^0.24.2",
+    "eslint": "^9.18.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.20.0"
+  }
+}

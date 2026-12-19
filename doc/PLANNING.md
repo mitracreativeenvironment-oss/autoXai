@@ -2,9 +2,9 @@
 
 Dokumen perencanaan, arsitektur, roadmap, dan keputusan teknis untuk pengembangan ekstensi VS Code **autoXai**.
 
-> Untuk ringkasan proyek dan panduan penggunaan, lihat [README.md](./README.md).
+> Untuk ringkasan proyek dan panduan penggunaan, lihat [README.md](../README.md).
 >
-> **Status:** Perencanaan Selesai (`Ready for Phase 1`) — belum ada implementasi kode.
+> **Status:** Fase 1 selesai (`Ready for Phase 2`) — fondasi ekstensi & shell Webview sudah ter-build.
 
 ---
 
@@ -144,25 +144,37 @@ Pengguna (Sidebar Chat / Command Palette / Status Bar)
 
 ```text
 autoXai/
-├── package.json              # Manifest ekstensi (commands, views, settings, keybindings)
-├── tsconfig.json             # Konfigurasi TypeScript
-├── esbuild.js                # Script bundling (saat setup dimulai)
+├── .vscode/
+│   ├── launch.json           # Konfigurasi Extension Development Host (F5)
+│   └── tasks.json            # Task build & watch
+├── .gitignore                # Mengabaikan node_modules/, dist/, *.vsix, .autoxai/memory/
+├── .vscodeignore             # Daftar pengecualian saat packaging .vsix
+├── package.json              # Manifest ekstensi (commands, views, settings)
+├── package-lock.json         # Lockfile dependensi npm
+├── tsconfig.json             # Konfigurasi TypeScript (Extension Host)
+├── tsconfig.webview.json     # Konfigurasi TypeScript (Webview React)
+├── esbuild.js                # Script bundling dual-target (extension + webview)
+├── eslint.config.mjs         # Konfigurasi ESLint 9 flat config
 ├── README.md                 # Ringkasan produk, instalasi, & panduan pengguna
-├── PLANNING.md               # Dokumen perencanaan, arsitektur, & roadmap
 ├── CHANGELOG.md              # Catatan perubahan tiap versi rilis
-├── media/                    # Ikon ekstensi & aset statis Webview
+├── doc/
+│   └── PLANNING.md           # Dokumen perencanaan, arsitektur, & roadmap
+├── media/
+│   └── autoxai-icon.svg      # Ikon monokrom Activity Bar autoXai
 └── src/
     ├── extension.ts          # Entry point (activate / deactivate)
-    ├── commands/             # Command Palette (setup API, buka chat, switch model, dll.)
-    ├── config/               # ApiConfigManager, SecretStorage, auto-detect, preset
-    ├── providers/            # Adapter provider AI, auto-fetch model, & failover manager
-    ├── chat/                 # Controller percakapan, riwayat, & streaming
-    ├── memory/               # Smart memory, auto-update antar tugas/proyek, ringkasan, sanitasi
-    ├── scanner/              # Internal scan folder pekerjaan & auto-init .autoxai/
-    ├── skills/               # Registry, parser Markdown skill, & matcher/aktivasi skill
-    ├── github/               # Deploy Key manager (generate, import, rotate, test, SSH map)
-    ├── context/              # Pengambil konteks editor (file aktif, seleksi, quick actions)
-    ├── ui/                   # Status bar item & Tree/Webview view provider
+    ├── shared/
+    │   └── protocol.ts       # Kontrak pesan bertipe Extension Host ↔ Webview
+    ├── commands/             # Command Palette (Open Panel, Quick Menu, Rescan)
+    ├── config/               # ApiConfigManager, SecretStorage, auto-detect, preset (Fase 2)
+    ├── providers/            # Adapter provider AI, auto-fetch model, & failover (Fase 2)
+    ├── chat/                 # Controller percakapan, riwayat, & streaming (Fase 3)
+    ├── memory/               # Smart memory, auto-update antar tugas/proyek (Fase 4)
+    ├── scanner/              # Internal scan folder pekerjaan & auto-init .autoxai/ (Fase 4)
+    ├── skills/               # Registry, parser Markdown skill, & aktivasi skill (Fase 4)
+    ├── github/               # Deploy Key manager per-repo (Fase 5)
+    ├── context/              # Pengambil konteks editor (Fase 6)
+    ├── ui/                   # Status bar item & MainViewProvider (Webview CSP nonce)
     └── webview/              # Frontend Webview (React + TypeScript: Chat, Provider, Memory, Skill, GitHub)
 ```
 
@@ -171,9 +183,12 @@ autoXai/
 ## 🗺️ Roadmap Pengembangan
 
 ### Fase 1 — Setup & Fondasi Proyek
-- [ ] Inisialisasi proyek ekstensi VS Code (`package.json`, TypeScript, bundler, linter)
-- [ ] Daftarkan Activity Bar container, ikon `autoXai`, dan Status Bar item
-- [ ] Pastikan ekstensi berjalan mulus di *Extension Development Host* (`F5`)
+- [x] Inisialisasi proyek ekstensi VS Code (`package.json`, TypeScript dual-config, `esbuild` dual-target, ESLint 9, `.gitignore`, `.vscodeignore`, `CHANGELOG.md`)
+- [x] Daftarkan Activity Bar container, ikon `media/autoxai-icon.svg`, view Webview (`autoxai.mainView`), Status Bar item, dan command dasar (`Open Panel`, `Show Quick Menu`, `Rescan Workspace`)
+- [x] Buat shell Webview React + TypeScript bertema `--vscode-*` dengan 5 tab (`Chat`, `Providers`, `Memory`, `Skills`, `GitHub`), CSP berbasis nonce, dan jembatan `postMessage` bertipe (`src/shared/protocol.ts`)
+- [x] Verifikasi `npm run verify` (`tsc --noEmit` extension + webview, `eslint`, dan `esbuild --production`) lulus tanpa error/warning
+- [x] Siapkan konfigurasi *Extension Development Host* (`.vscode/launch.json` & `.vscode/tasks.json`)
+- [ ] Pastikan ekstensi berjalan mulus di *Extension Development Host* (`F5`) *(siap diuji manual oleh pengguna)*
 
 ### Fase 2 — Pengaturan Otomatis API AI & Auto Pindah Model (MVP)
 - [ ] Implementasi `ApiConfigManager` berbasis `SecretStorage`
@@ -286,6 +301,20 @@ autoXai/
 - **Deploy Key GitHub** — private key disimpan di `~/.ssh/` dengan prefix `autoxai_*` (aman meski ekstensi di-uninstall/install ulang dan tidak mengganggu kunci SSH lain), serta mendukung `read/fetch/pull` dan **`write/push` dengan konfirmasi wajib**.
 - **UI Webview** — menggunakan **React + TypeScript** dengan CSS variabel tema VS Code (`--vscode-*`), di-bundle dengan `esbuild` agar rapi untuk multi-panel dan tetap ringan.
 - **Sistem versi, tag & release** — menggunakan **Semantic Versioning (`X.Y.Z`)** dengan *annotated Git tag* (`vX.Y.Z`), `CHANGELOG.md`, dan **Release** berisi lampiran file `.vsix` (`autoxai-X.Y.Z.vsix`).
+
+---
+
+## 📌 Log Progres
+
+### 2026-12-19
+- **Perencanaan selesai**: 5 pilar fitur, arsitektur, keamanan, sistem versi (`X.Y.Z`, annotated tag, Release `.vsix`), dan seluruh keputusan teknis dikunci.
+- **Koneksi GitHub (Deploy Key Only)**: dibuat key `ed25519` di `~/.ssh/autoxai_ed25519`, terpasang di GitHub dengan label `Rumah` (*Read/write*, fingerprint `SHA256:GuIjkv3BsU76e/Vv3O/S+htPRU8F6SxrcOibj+WFwxE`), `core.sshCommand` lokal terkonfigurasi (`-o IdentitiesOnly=yes`), dan koneksi terverifikasi.
+- **Dokumentasi dipisahkan & dipush**: `README.md` khusus produk/instalasi dan `doc/PLANNING.md` khusus perencanaan (commit awal `aed9ad8` di branch `main`).
+- **Fase 1 selesai**: seluruh konfigurasi, struktur `src/`, ikon SVG, Extension Host, dan Webview React + TypeScript selesai dibuat. `npm run verify` lulus tanpa error/warning dengan hasil bundle produksi:
+  - `dist/extension.js` (`5.8 KB`)
+  - `dist/webview.css` (`3.3 KB`)
+  - `dist/webview.js` (`227.9 KB`)
+- **Langkah berikutnya**: uji manual lewat `F5` (opsional), lalu mulai **Fase 2 — CRUD Provider AI, Test Koneksi API, 4 adapter native, dan `ModelFailoverManager`**.
 
 ---
 
