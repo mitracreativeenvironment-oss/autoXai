@@ -6,6 +6,18 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-19
+
+### Fixed
+- **Dukungan Ollama lokal & model *thinking* (`qwen3:8b`)**:
+  - Ubah timeout streaming menjadi *idle/inactivity timeout* (reset otomatis di setiap chunk yang masuk) pada ke-4 adapter agar respons panjang tidak terputus di tengah jalan.
+  - Naikkan timeout minimum chat Ollama menjadi `180` detik (batas maksimum konfigurasi `600` detik) sehingga model lokal besar (`5+ GB`) tidak timeout saat *cold-load* / berpikir.
+  - Dukung streaming field `message.thinking` dari Ollama `qwen3:8b` dan tampilkan sebagai blok `<details>` **"Proses berpikir"** di panel Chat (`MarkdownContent.tsx`).
+- **Keandalan chat & diagnostik error**:
+  - Tambahkan fallback pembacaan JSON non-streaming dan tangkap error tersembunyi di dalam payload SSE/NDJSON pada ke-4 adapter.
+  - Pastikan `activeAbort` selalu direset lewat `try ... finally` di `ChatController` serta tambahkan `.catch()` pada handler `chat:send`.
+  - Tambahkan dropdown pilih cepat model dari hasil `Test Koneksi`, peringatan jika `defaultModel` tidak tersedia di API, dan perbarui preset Anthropic ke `claude-sonnet-4-20250514`.
+
 ## [1.0.0] - 2026-12-19
 
 ### Added

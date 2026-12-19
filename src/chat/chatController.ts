@@ -167,35 +167,35 @@ export class ChatController {
     this.activeAbort = abortController;
     await callbacks.onSnapshot();
 
-    const [memoryPrompt, skillsPrompt] = await Promise.all([
-      this.memoryStore.buildPromptContext(),
-      this.skillManager.buildPromptContext(invokedSkill),
-    ]);
-
-    const systemParts = [BASE_SYSTEM_PROMPT];
-    if (memoryPrompt) {
-      systemParts.push(memoryPrompt);
-    }
-    if (skillsPrompt) {
-      systemParts.push(skillsPrompt);
-    }
-
-    const historyMessages: LlmMessage[] = [
-      { role: 'system', content: systemParts.join('\n\n') },
-      ...session.messages
-        .filter((m) => m.id !== assistantMessageId && !m.error && m.content.trim().length > 0)
-        .map((m) => ({
-          role: m.role,
-          content: m.content,
-        })),
-    ];
-
     let accumulated = '';
     let usedProviderLabel: string | undefined;
     let usedModel: string | undefined;
     let usedSwitchedFrom: string | undefined;
 
     try {
+      const [memoryPrompt, skillsPrompt] = await Promise.all([
+        this.memoryStore.buildPromptContext(),
+        this.skillManager.buildPromptContext(invokedSkill),
+      ]);
+
+      const systemParts = [BASE_SYSTEM_PROMPT];
+      if (memoryPrompt) {
+        systemParts.push(memoryPrompt);
+      }
+      if (skillsPrompt) {
+        systemParts.push(skillsPrompt);
+      }
+
+      const historyMessages: LlmMessage[] = [
+        { role: 'system', content: systemParts.join('\n\n') },
+        ...session.messages
+          .filter((m) => m.id !== assistantMessageId && !m.error && m.content.trim().length > 0)
+          .map((m) => ({
+            role: m.role,
+            content: m.content,
+          })),
+      ];
+
       const outcome = await this.failoverManager.executeWithFailover(
         async (provider, apiKey, ctx) => {
           const adapter = getProviderAdapter(provider.type);
@@ -288,6 +288,8 @@ export class ChatController {
         cancelled,
       });
       await callbacks.onSnapshot();
+    } finally {
+      this.activeAbort = null;
     }
   }
 }

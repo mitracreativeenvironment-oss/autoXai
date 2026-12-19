@@ -9,7 +9,7 @@ function buildHeaders(
   contentType?: string,
 ): Record<string, string> {
   const headers: Record<string, string> = {
-    Accept: contentType ? 'text/event-stream, application/json' : 'application/json',
+    Accept: contentType ? '*/*' : 'application/json',
     ...profile.customHeaders,
   };
   if (contentType) {
@@ -19,6 +19,24 @@ function buildHeaders(
     headers['x-goog-api-key'] = apiKey;
   }
   return headers;
+}
+
+interface GeminiResponsePayload {
+  error?: { message?: string };
+  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+}
+
+function extractGeminiTexts(parsed: GeminiResponsePayload): string[] {
+  if (parsed.error) {
+    throw new Error(`Error dari Gemini: ${parsed.error.message || JSON.stringify(parsed.error)}`);
+  }
+  const parts = parsed.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) {
+    return [];
+  }
+  return parts
+    .map((part) => (typeof part.text === 'string' ? part.text : ''))
+    .filter(Boolean);
 }
 
 export class GeminiAdapter implements ProviderAdapter {
@@ -117,7 +135,7 @@ export class GeminiAdapter implements ProviderAdapter {
       };
     }
 
-    const { response, clear } = await fetchStreamWithTimeout(
+    const { response, clear, resetTimeout, didTimeout } = await fetchStreamWithTimeout(
       `${profile.baseUrl}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
       {
         method: 'POST',
@@ -137,26 +155,51 @@ export class GeminiAdapter implements ProviderAdapter {
         throw new Error('Respons streaming kosong dari Gemini.');
       }
 
-      await readSseDataLines(response.body, (data) => {
-        try {
-          const parsed = JSON.parse(data) as {
-            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-          };
-          const parts = parsed.candidates?.[0]?.content?.parts;
-          if (!Array.isArray(parts)) {
-            return;
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+      let emitted = 0;
+
+      if (contentType.includes('application/json') && !contentType.includes('event-stream')) {
+        const parsed = JSON.parse(await response.text()) as
+          | GeminiResponsePayload
+          | GeminiResponsePayload[];
+        const items = Array.isArray(parsed) ? parsed : [parsed];
+        for (const item of items) {
+          for (const text of extractGeminiTexts(item)) {
+            emitted += 1;
+            options.onChunk(text);
           }
-          for (const part of parts) {
-            if (typeof part.text === 'string' && part.text) {
-              options.onChunk(part.text);
-            }
-          }
-        } catch {
-          // Ignore malformed chunk
         }
-      });
+      } else {
+        await readSseDataLines(
+          response.body,
+          (data) => {
+            let parsed: GeminiResponsePayload;
+            try {
+              parsed = JSON.parse(data) as GeminiResponsePayload;
+            } catch {
+              return;
+            }
+            for (const text of extractGeminiTexts(parsed)) {
+              emitted += 1;
+              options.onChunk(text);
+            }
+          },
+          resetTimeout,
+        );
+      }
+
+      if (emitted === 0) {
+        throw new Error(
+          `Respons kosong dari Gemini (model: ${model}, content-type: ${contentType || 'tidak diketahui'}).`,
+        );
+      }
 
       return { model };
+    } catch (err) {
+      if (options.signal?.aborted && !didTimeout()) {
+        throw err;
+      }
+      throw classifyUnknownError(err, profile.timeoutMs);
     } finally {
       clear();
     }

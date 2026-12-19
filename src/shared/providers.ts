@@ -146,7 +146,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     label: 'Anthropic Claude',
     type: 'anthropic',
     baseUrl: 'https://api.anthropic.com/v1',
-    defaultModel: 'claude-3-5-sonnet-latest',
+    defaultModel: 'claude-sonnet-4-20250514',
     requiresApiKey: true,
     note: 'Adapter native Anthropic Messages API',
   },

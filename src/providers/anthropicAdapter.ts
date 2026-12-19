@@ -9,7 +9,7 @@ function buildHeaders(
   contentType?: string,
 ): Record<string, string> {
   const headers: Record<string, string> = {
-    Accept: contentType ? 'text/event-stream, application/json' : 'application/json',
+    Accept: contentType ? '*/*' : 'application/json',
     'anthropic-version': '2023-06-01',
     ...profile.customHeaders,
   };
@@ -113,7 +113,7 @@ export class AnthropicAdapter implements ProviderAdapter {
       payload.system = systemTexts.join('\n\n');
     }
 
-    const { response, clear } = await fetchStreamWithTimeout(
+    const { response, clear, resetTimeout, didTimeout } = await fetchStreamWithTimeout(
       `${profile.baseUrl}/messages`,
       {
         method: 'POST',
@@ -133,21 +133,63 @@ export class AnthropicAdapter implements ProviderAdapter {
         throw new Error('Respons streaming kosong dari Anthropic.');
       }
 
-      await readSseDataLines(response.body, (data) => {
-        try {
-          const parsed = JSON.parse(data) as {
-            type?: string;
-            delta?: { type?: string; text?: string };
-          };
-          if (parsed.type === 'content_block_delta' && parsed.delta?.text) {
-            options.onChunk(parsed.delta.text);
-          }
-        } catch {
-          // Ignore malformed chunk
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+      let emitted = 0;
+
+      if (contentType.includes('application/json') && !contentType.includes('event-stream')) {
+        const parsed = JSON.parse(await response.text()) as {
+          error?: { message?: string };
+          content?: Array<{ type?: string; text?: string }>;
+        };
+        if (parsed.error) {
+          throw new Error(`Error dari Anthropic: ${parsed.error.message || JSON.stringify(parsed.error)}`);
         }
-      });
+        for (const block of parsed.content ?? []) {
+          if (block.type === 'text' && block.text) {
+            emitted += 1;
+            options.onChunk(block.text);
+          }
+        }
+      } else {
+        await readSseDataLines(
+          response.body,
+          (data) => {
+            let parsed: {
+              type?: string;
+              error?: { message?: string };
+              delta?: { type?: string; text?: string };
+            };
+            try {
+              parsed = JSON.parse(data) as typeof parsed;
+            } catch {
+              return;
+            }
+            if (parsed.type === 'error' || parsed.error) {
+              throw new Error(
+                `Error dari Anthropic: ${parsed.error?.message || JSON.stringify(parsed.error ?? parsed)}`,
+              );
+            }
+            if (parsed.type === 'content_block_delta' && parsed.delta?.text) {
+              emitted += 1;
+              options.onChunk(parsed.delta.text);
+            }
+          },
+          resetTimeout,
+        );
+      }
+
+      if (emitted === 0) {
+        throw new Error(
+          `Respons kosong dari Anthropic (model: ${model}, content-type: ${contentType || 'tidak diketahui'}).`,
+        );
+      }
 
       return { model };
+    } catch (err) {
+      if (options.signal?.aborted && !didTimeout()) {
+        throw err;
+      }
+      throw classifyUnknownError(err, profile.timeoutMs);
     } finally {
       clear();
     }

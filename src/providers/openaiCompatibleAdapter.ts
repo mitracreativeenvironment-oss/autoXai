@@ -9,7 +9,7 @@ function buildHeaders(
   contentType?: string,
 ): Record<string, string> {
   const headers: Record<string, string> = {
-    Accept: contentType ? 'text/event-stream, application/json' : 'application/json',
+    Accept: contentType ? '*/*' : 'application/json',
     ...profile.customHeaders,
   };
   if (contentType) {
@@ -19,6 +19,37 @@ function buildHeaders(
     headers.Authorization = `Bearer ${apiKey}`;
   }
   return headers;
+}
+
+function extractOpenAiContent(payload: {
+  error?: { message?: string } | string;
+  choices?: Array<{
+    delta?: { content?: string | Array<{ text?: string }> };
+    message?: { content?: string | Array<{ text?: string }> };
+    text?: string;
+  }>;
+}): string {
+  if (payload.error) {
+    const errMsg =
+      typeof payload.error === 'string'
+        ? payload.error
+        : payload.error.message || JSON.stringify(payload.error);
+    throw new Error(`Error dari provider: ${errMsg}`);
+  }
+  const choice = payload.choices?.[0];
+  if (!choice) {
+    return '';
+  }
+  const rawContent = choice.delta?.content ?? choice.message?.content ?? choice.text ?? '';
+  if (typeof rawContent === 'string') {
+    return rawContent;
+  }
+  if (Array.isArray(rawContent)) {
+    return rawContent
+      .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+      .join('');
+  }
+  return '';
 }
 
 export class OpenAiCompatibleAdapter implements ProviderAdapter {
@@ -95,7 +126,7 @@ export class OpenAiCompatibleAdapter implements ProviderAdapter {
       throw new Error(`Model default belum diatur untuk provider "${profile.label}".`);
     }
 
-    const { response, clear } = await fetchStreamWithTimeout(
+    const { response, clear, resetTimeout, didTimeout } = await fetchStreamWithTimeout(
       `${profile.baseUrl}/chat/completions`,
       {
         method: 'POST',
@@ -119,25 +150,52 @@ export class OpenAiCompatibleAdapter implements ProviderAdapter {
         throw new Error('Respons streaming kosong dari provider.');
       }
 
-      await readSseDataLines(response.body, (data) => {
-        if (data === '[DONE]') {
-          return;
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+      let emitted = 0;
+
+      if (contentType.includes('application/json') && !contentType.includes('event-stream')) {
+        const raw = await response.text();
+        const parsed = JSON.parse(raw) as Parameters<typeof extractOpenAiContent>[0];
+        const text = extractOpenAiContent(parsed);
+        if (text) {
+          emitted += 1;
+          options.onChunk(text);
         }
-        try {
-          const parsed = JSON.parse(data) as {
-            choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
-          };
-          const chunk =
-            parsed.choices?.[0]?.delta?.content ?? parsed.choices?.[0]?.message?.content ?? '';
-          if (chunk) {
-            options.onChunk(chunk);
-          }
-        } catch {
-          // Ignore malformed keep-alive/partial comment payloads
-        }
-      });
+      } else {
+        await readSseDataLines(
+          response.body,
+          (data) => {
+            if (data === '[DONE]') {
+              return;
+            }
+            let parsed: Parameters<typeof extractOpenAiContent>[0];
+            try {
+              parsed = JSON.parse(data) as Parameters<typeof extractOpenAiContent>[0];
+            } catch {
+              return;
+            }
+            const chunk = extractOpenAiContent(parsed);
+            if (chunk) {
+              emitted += 1;
+              options.onChunk(chunk);
+            }
+          },
+          resetTimeout,
+        );
+      }
+
+      if (emitted === 0) {
+        throw new Error(
+          `Respons kosong dari "${profile.label}" (model: ${model}, content-type: ${contentType || 'tidak diketahui'}). Pastikan model mendukung chat completions.`,
+        );
+      }
 
       return { model };
+    } catch (err) {
+      if (options.signal?.aborted && !didTimeout()) {
+        throw err;
+      }
+      throw classifyUnknownError(err, profile.timeoutMs);
     } finally {
       clear();
     }

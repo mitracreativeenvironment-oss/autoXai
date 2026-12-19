@@ -904,3 +904,25 @@ body {
   gap: 8px;
   font-size: 11px;
 }
+
+.think-block {
+  border: 1px dashed var(--vscode-panel-border);
+  border-radius: 5px;
+  padding: 4px 8px;
+  background: var(--vscode-sideBar-background);
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.think-block summary {
+  cursor: pointer;
+  font-weight: 600;
+  user-select: none;
+}
+
+.think-content {
+  margin-top: 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.4;
+}

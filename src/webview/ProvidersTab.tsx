@@ -231,6 +231,7 @@ export function ProvidersTab({
             baseUrl: preset.baseUrl,
             defaultModel: preset.defaultModel,
             models: preset.defaultModel ? [preset.defaultModel] : [],
+            timeoutSec: preset.type === 'ollama' ? '180' : prev.timeoutSec,
           }
         : emptyForm(presetId),
     );
@@ -421,6 +422,24 @@ export function ProvidersTab({
               value={form.defaultModel}
               onChange={(e) => setForm({ ...form, defaultModel: e.target.value })}
             />
+            {form.models.length > 0 && (
+              <select
+                aria-label="Pilih dari daftar model tersedia"
+                value={form.models.includes(form.defaultModel) ? form.defaultModel : ''}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setForm({ ...form, defaultModel: e.target.value });
+                  }
+                }}
+              >
+                <option value="">-- Pilih cepat dari {form.models.length} model --</option>
+                {form.models.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            )}
             <datalist id="autoxai-model-options">
               {form.models.map((m) => (
                 <option key={m} value={m} />
@@ -433,7 +452,7 @@ export function ProvidersTab({
             <input
               type="number"
               min={3}
-              max={180}
+              max={600}
               value={form.timeoutSec}
               onChange={(e) => setForm({ ...form, timeoutSec: e.target.value })}
             />
@@ -569,6 +588,18 @@ export function ProvidersTab({
                     </span>
                   </div>
                 )}
+
+                {p.lastTest?.ok &&
+                  p.lastTest.models.length > 0 &&
+                  p.defaultModel &&
+                  !p.lastTest.models.includes(p.defaultModel) && (
+                    <div className="test-result compact test-fail">
+                      <span>
+                        Model &quot;{p.defaultModel}&quot; tidak ada di daftar model API — klik
+                        Edit untuk memilih model yang tersedia.
+                      </span>
+                    </div>
+                  )}
 
                 <div className="provider-actions">
                   {!isActive && (

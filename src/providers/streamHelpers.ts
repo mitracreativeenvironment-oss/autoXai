@@ -4,14 +4,33 @@ export function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === 'AbortError';
 }
 
+export interface StreamFetchResult {
+  response: Response;
+  clear: () => void;
+  resetTimeout: () => void;
+  didTimeout: () => boolean;
+  combinedSignal: AbortSignal;
+}
+
 export async function fetchStreamWithTimeout(
   url: string,
   init: RequestInit,
   timeoutMs: number,
   externalSignal?: AbortSignal,
-): Promise<{ response: Response; clear: () => void; combinedSignal: AbortSignal }> {
+): Promise<StreamFetchResult> {
   const controller = new AbortController();
   let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const scheduleTimer = () => {
+    if (timer) {
+      clearTimeout(timer);
+    }
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+  };
 
   const onExternalAbort = () => {
     controller.abort();
@@ -25,13 +44,13 @@ export async function fetchStreamWithTimeout(
     }
   }
 
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, timeoutMs);
+  scheduleTimer();
 
   const clear = () => {
-    clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
     if (externalSignal) {
       externalSignal.removeEventListener('abort', onExternalAbort);
     }
@@ -39,7 +58,13 @@ export async function fetchStreamWithTimeout(
 
   try {
     const response = await fetch(url, { ...init, signal: controller.signal });
-    return { response, clear, combinedSignal: controller.signal };
+    return {
+      response,
+      clear,
+      resetTimeout: scheduleTimer,
+      didTimeout: () => timedOut,
+      combinedSignal: controller.signal,
+    };
   } catch (err) {
     clear();
     if (externalSignal?.aborted && !timedOut) {
@@ -54,6 +79,7 @@ export async function fetchStreamWithTimeout(
 export async function readSseDataLines(
   body: ReadableStream<Uint8Array>,
   onData: (data: string) => void,
+  onActivity?: () => void,
 ): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -65,6 +91,7 @@ export async function readSseDataLines(
       if (done) {
         break;
       }
+      onActivity?.();
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() ?? '';
@@ -98,6 +125,7 @@ export async function readSseDataLines(
 export async function readNdjsonLines(
   body: ReadableStream<Uint8Array>,
   onJsonLine: (line: string) => void,
+  onActivity?: () => void,
 ): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -109,6 +137,7 @@ export async function readNdjsonLines(
       if (done) {
         break;
       }
+      onActivity?.();
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() ?? '';

@@ -12,7 +12,7 @@ const ACTIVE_PROVIDER_KEY = 'autoxai.activeProviderId.v1';
 const SECRET_KEY_PREFIX = 'autoxai.providerKey.';
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MIN_TIMEOUT_MS = 3_000;
-const MAX_TIMEOUT_MS = 180_000;
+const MAX_TIMEOUT_MS = 600_000;
 
 interface StoredProviderRecord {
   id: string;

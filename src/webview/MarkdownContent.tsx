@@ -9,40 +9,87 @@ interface MarkdownContentProps {
 
 type Segment =
   | { kind: 'text'; text: string }
-  | { kind: 'code'; language: string; code: string };
+  | { kind: 'code'; language: string; code: string }
+  | { kind: 'think'; text: string; open?: boolean };
 
-function splitCodeBlocks(input: string): Segment[] {
-  const segments: Segment[] = [];
-  const regex = /```([a-zA-Z0-9_+-]*)\r?\n([\s\S]*?)```/g;
+function extractThinkAndText(input: string): Segment[] {
+  const result: Segment[] = [];
+  const regex = /<think>([\s\S]*?)<\/think>/gi;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
   while ((match = regex.exec(input)) !== null) {
     if (match.index > lastIndex) {
-      segments.push({ kind: 'text', text: input.slice(lastIndex, match.index) });
+      result.push({ kind: 'text', text: input.slice(lastIndex, match.index) });
     }
-    segments.push({
-      kind: 'code',
-      language: match[1] || 'text',
-      code: match[2].replace(/\n$/, ''),
-    });
+    const thought = match[1].trim();
+    if (thought) {
+      result.push({ kind: 'think', text: thought });
+    }
     lastIndex = regex.lastIndex;
   }
 
   if (lastIndex < input.length) {
     const rest = input.slice(lastIndex);
-    const unclosedMatch = rest.match(/```([a-zA-Z0-9_+-]*)\r?\n([\s\S]*)$/);
-    if (unclosedMatch && unclosedMatch.index !== undefined) {
-      if (unclosedMatch.index > 0) {
-        segments.push({ kind: 'text', text: rest.slice(0, unclosedMatch.index) });
+    const openIdx = rest.toLowerCase().indexOf('<think>');
+    if (openIdx !== -1) {
+      if (openIdx > 0) {
+        result.push({ kind: 'text', text: rest.slice(0, openIdx) });
+      }
+      result.push({
+        kind: 'think',
+        text: rest.slice(openIdx + 7).trim(),
+        open: true,
+      });
+    } else {
+      result.push({ kind: 'text', text: rest });
+    }
+  }
+
+  return result;
+}
+
+function splitCodeBlocks(input: string): Segment[] {
+  const withThink = extractThinkAndText(input);
+  const segments: Segment[] = [];
+
+  for (const part of withThink) {
+    if (part.kind !== 'text') {
+      segments.push(part);
+      continue;
+    }
+
+    const regex = /```([a-zA-Z0-9_+-]*)\r?\n([\s\S]*?)```/g;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+
+    while ((match = regex.exec(part.text)) !== null) {
+      if (match.index > lastIndex) {
+        segments.push({ kind: 'text', text: part.text.slice(lastIndex, match.index) });
       }
       segments.push({
         kind: 'code',
-        language: unclosedMatch[1] || 'text',
-        code: unclosedMatch[2],
+        language: match[1] || 'text',
+        code: match[2].replace(/\n$/, ''),
       });
-    } else {
-      segments.push({ kind: 'text', text: rest });
+      lastIndex = regex.lastIndex;
+    }
+
+    if (lastIndex < part.text.length) {
+      const rest = part.text.slice(lastIndex);
+      const unclosedMatch = rest.match(/```([a-zA-Z0-9_+-]*)\r?\n([\s\S]*)$/);
+      if (unclosedMatch && unclosedMatch.index !== undefined) {
+        if (unclosedMatch.index > 0) {
+          segments.push({ kind: 'text', text: rest.slice(0, unclosedMatch.index) });
+        }
+        segments.push({
+          kind: 'code',
+          language: unclosedMatch[1] || 'text',
+          code: unclosedMatch[2],
+        });
+      } else {
+        segments.push({ kind: 'text', text: rest });
+      }
     }
   }
 
@@ -176,6 +223,14 @@ export function MarkdownContent({
   return (
     <div className="md-body">
       {segments.map((seg, index) => {
+        if (seg.kind === 'think') {
+          return (
+            <details key={`think-${index}`} className="think-block" open={seg.open}>
+              <summary>{seg.open ? 'Sedang berpikir...' : 'Proses berpikir'}</summary>
+              <div className="think-content">{seg.text || '...'}</div>
+            </details>
+          );
+        }
         if (seg.kind === 'code') {
           return (
             <div key={`code-${index}`} className="code-block">

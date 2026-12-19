@@ -3,13 +3,15 @@ import { classifyHttpError, classifyUnknownError, fetchWithTimeout } from './err
 import { fetchStreamWithTimeout, readNdjsonLines } from './streamHelpers';
 import type { AdapterProfile, ProviderAdapter, StreamChatOptions } from './types';
 
+const MIN_OLLAMA_CHAT_TIMEOUT_MS = 180_000;
+
 function buildHeaders(
   profile: AdapterProfile,
   apiKey?: string,
   contentType?: string,
 ): Record<string, string> {
   const headers: Record<string, string> = {
-    Accept: 'application/json',
+    Accept: contentType ? '*/*' : 'application/json',
     ...profile.customHeaders,
   };
   if (contentType) {
@@ -86,7 +88,9 @@ export class OllamaAdapter implements ProviderAdapter {
       throw new Error(`Model default belum diatur untuk provider Ollama "${profile.label}".`);
     }
 
-    const { response, clear } = await fetchStreamWithTimeout(
+    const effectiveTimeoutMs = Math.max(profile.timeoutMs, MIN_OLLAMA_CHAT_TIMEOUT_MS);
+
+    const { response, clear, resetTimeout, didTimeout } = await fetchStreamWithTimeout(
       `${profile.baseUrl}/api/chat`,
       {
         method: 'POST',
@@ -97,7 +101,7 @@ export class OllamaAdapter implements ProviderAdapter {
           stream: true,
         }),
       },
-      profile.timeoutMs,
+      effectiveTimeoutMs,
       options.signal,
     );
 
@@ -110,27 +114,84 @@ export class OllamaAdapter implements ProviderAdapter {
         throw new Error('Respons streaming kosong dari Ollama.');
       }
 
-      await readNdjsonLines(response.body, (line) => {
-        try {
-          const parsed = JSON.parse(line) as {
-            message?: { content?: string };
-            error?: string;
-          };
-          if (parsed.error) {
-            throw new Error(parsed.error);
-          }
-          if (parsed.message?.content) {
-            options.onChunk(parsed.message.content);
-          }
-        } catch (err) {
-          if (err instanceof SyntaxError) {
-            return;
-          }
-          throw err;
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+      let emitted = 0;
+      let inThinkBlock = false;
+
+      const emitThinking = (thinkingText: string) => {
+        if (!inThinkBlock) {
+          inThinkBlock = true;
+          options.onChunk('<think>\n');
         }
-      });
+        emitted += 1;
+        options.onChunk(thinkingText);
+      };
+
+      const closeThinkIfOpen = () => {
+        if (inThinkBlock) {
+          inThinkBlock = false;
+          options.onChunk('\n</think>\n\n');
+        }
+      };
+
+      if (contentType.includes('application/json') && !contentType.includes('ndjson')) {
+        const parsed = JSON.parse(await response.text()) as {
+          message?: { content?: string; thinking?: string };
+          error?: string;
+        };
+        if (parsed.error) {
+          throw new Error(parsed.error);
+        }
+        if (parsed.message?.thinking) {
+          emitThinking(parsed.message.thinking);
+          closeThinkIfOpen();
+        }
+        if (parsed.message?.content) {
+          emitted += 1;
+          options.onChunk(parsed.message.content);
+        }
+      } else {
+        await readNdjsonLines(
+          response.body,
+          (line) => {
+            let parsed: {
+              message?: { content?: string; thinking?: string };
+              error?: string;
+            };
+            try {
+              parsed = JSON.parse(line) as typeof parsed;
+            } catch {
+              return;
+            }
+            if (parsed.error) {
+              throw new Error(parsed.error);
+            }
+            if (parsed.message?.thinking) {
+              emitThinking(parsed.message.thinking);
+            }
+            if (parsed.message?.content) {
+              closeThinkIfOpen();
+              emitted += 1;
+              options.onChunk(parsed.message.content);
+            }
+          },
+          resetTimeout,
+        );
+        closeThinkIfOpen();
+      }
+
+      if (emitted === 0) {
+        throw new Error(
+          `Respons kosong dari Ollama (model: ${model}). Pastikan model sudah terpasang dengan \`ollama pull ${model}\`.`,
+        );
+      }
 
       return { model };
+    } catch (err) {
+      if (options.signal?.aborted && !didTimeout()) {
+        throw err;
+      }
+      throw classifyUnknownError(err, effectiveTimeoutMs);
     } finally {
       clear();
     }
