@@ -164,8 +164,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.webview.json",
     "lint": "eslint src esbuild.js",
     "test": "node tests/run.js",
+    "sync:readme": "node scripts/sync-readme-version.js",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build:prod",
-    "package": "npm run verify && npx --yes @vscode/vsce package --no-dependencies"
+    "package": "npm run sync:readme && npm run verify && npx --yes @vscode/vsce package --no-dependencies"
   },
   "dependencies": {
     "react": "^19.0.0",

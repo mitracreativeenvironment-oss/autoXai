@@ -1,28 +1,38 @@
 # autoXai
 
-**autoXai** adalah ekstensi Visual Studio Code untuk penggunaan pribadi/internal yang menggabungkan **manajemen otomatis API AI**, **AI Chat terintegrasi**, **Smart Memory & internal scan proyek**, **Skill AI**, serta **koneksi GitHub berbasis Deploy Key**.
+**autoXai** adalah ekstensi Visual Studio Code untuk penggunaan pribadi/internal yang menggabungkan **manajemen otomatis API AI**, **AI Chat multimodal**, **Multi-Agent Orchestrator**, **Smart Memory & internal scan proyek**, **240+ Skill AI**, **Backup terenkripsi (`.axbk`)**, serta **koneksi GitHub berbasis Deploy Key**.
 
-> **Status:** Rilis **`v1.4.0`** — termasuk **Multi-Agent Orchestrator (11 peran, `/team`, `Single`/`Auto`/`Multi-Agent`)**, **Riset URL/GitHub (`/research`)**, **Multimodal Screenshot**, **240 skill bawaan**, dan **Backup `.axbk`**.  
-> Detail arsitektur, roadmap, dan keputusan teknis ada di [doc/PLANNING.md](./doc/PLANNING.md).
+<!-- AUTOXAI_STATUS:START -->
+> **Versi / Tag Terbaru:** [`v1.4.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.4.0) · **Paket Rilis:** `autoxai-1.4.0.vsix`  
+> Detail arsitektur, roadmap, dan pembagian tugas ada di [doc/PLANNING.md](./doc/PLANNING.md) & [doc/PEMBAGIAN_TUGAS.md](./doc/PEMBAGIAN_TUGAS.md).
+<!-- AUTOXAI_STATUS:END -->
 
 ---
 
 ## ✨ Fitur Utama
 
-### 1. Pengaturan Otomatis API AI & Auto Pindah Model
+### 1. Pengaturan Otomatis API AI, Capability Tags & Auto Pindah Model
 - **CRUD Provider AI** — tambah, lihat, ubah, aktif/nonaktifkan, dan hapus profil provider AI.
-- **Dukungan Multi-Provider (Adapter Native)** — OpenAI-compatible (termasuk xAI/Grok, OpenAI, dll.), Google Gemini, Anthropic, dan Ollama (lokal).
-- **Tombol Test Koneksi API** — cek endpoint & validitas API key dalam satu klik beserta waktu respons (`ms`), pesan error yang jelas, dan auto-fetch daftar model.
+- **Dukungan Multi-Provider (Adapter Native)** — OpenAI-compatible (termasuk xAI/Grok, OpenAI, OpenRouter, DeepSeek, router kustom), Google Gemini, Anthropic, dan Ollama (lokal, termasuk dukungan *thinking* `qwen3:8b`).
+- **Capability Tags & Role** — tandai kemampuan (`text`, `code`, `vision`, `video`, `reasoning`) dan peran (`orchestrator` / `worker`) per provider untuk *Smart Conditional Routing*.
+- **Tombol Test Koneksi API** — cek endpoint & validitas API key dalam satu klik beserta waktu respons (`ms`), pesan error jelas, auto-fetch daftar model, dropdown pilih cepat, dan peringatan jika model tidak tersedia.
+- **Auto Pindah Model (Failover)** — berpindah otomatis ke model/provider cadangan yang berkemampuan sama saat terjadi kendala (`429`, kuota habis, `5xx`, timeout, koneksi putus) lalu menampilkan notifikasi + log & statistik reliabilitas.
 - **Penyimpanan Aman** — API key disimpan di `SecretStorage` VS Code (tidak pernah ditulis plaintext ke `settings.json`).
-- **Auto Pindah Model (Failover)** — langsung berpindah otomatis ke model/provider cadangan saat terjadi kendala (`429`, kuota habis, `5xx`, timeout, atau koneksi putus) lalu menampilkan notifikasi beserta alasannya.
 
 ### 2. AI Chat Terintegrasi & Multimodal Screenshot
 - Antarmuka sidebar **React + TypeScript** yang otomatis mengikuti tema terang/gelap/high contrast VS Code.
-- Streaming response real-time dengan rendering Markdown dan aksi cepat pada blok kode (*Copy*, *Insert*, *Replace*).
-- **Baca screenshot UI** (`Ctrl+V`, drag & drop, atau tombol `📎 Gambar`) lintas **Web**, **Android/Mobile**, dan **Desktop**, lengkap dengan Quick Action `/ui-review` dan *Smart Conditional Routing* berbasis kemampuan model (`text`, `code`, `vision`, `video`, `reasoning`).
-- Riwayat percakapan lokal dan konteks kerja dari file aktif / seleksi kode / `@file`.
+- Streaming response real-time (*idle timeout* otomatis reset tiap chunk) dengan renderer Markdown aman, blok lipat **Proses berpikir** (`<think>` / Ollama `thinking`), serta aksi cepat pada blok kode (*Copy*, *Insert*, *Replace*).
+- **Baca screenshot UI** (`Ctrl+V`, drag & drop, atau tombol `📎 Gambar`) lintas **Web**, **Android/Mobile**, dan **Desktop**, lengkap dengan kompresi otomatis, preview thumbnail, Quick Action **`/ui-review`**, dan routing otomatis ke model `vision`.
+- Quick Actions (`/explain`, `/refactor`, `/fix`, `/test`, `/doc`, `/ui-review`, `/research`, `/team`), submenu klik kanan editor **`autoXai`**, riwayat percakapan lokal per-workspace, konteks seleksi/file aktif (memblokir file sensitif), dan **`@file`** autocomplete.
+- Jawaban default bersih (tidak menyebut VS Code, nama provider, maupun model kecuali diminta).
 
-### 3. Smart Memory & Internal Scan Workspace
+### 3. Multi-Agent Orchestrator & Riset URL/GitHub
+- **Mode Eksekusi (`Single` | `Auto` | `Multi-Agent`)** dan perintah **`/team <tugas>`**.
+- **Katalog 11 peran lintas platform** (*Arsitek & Skema Data*, *Riset & Referensi*, *Tampilan/UI-UX*, *Animasi & Motion*, *Frontend*, *Backend*, *API Koneksi*, *Security*, *Error/Bug & QA*, *Tester*, *DevOps/Rilis*).
+- **Alur 3 tahap:** Planner → Workers paralel (tersebar ke semua model aktif sesuai capability) → Synthesizer (1 jawaban akhir rapi), dengan **panel lipat "Proses Tim Agent"**, *Budget Guard*, prioritas konflik (`Security → Bug → Performa → Visual`), dan *Human-in-the-Loop*.
+- **Riset Referensi URL / GitHub (`/research`)** — membaca URL publik `https://` dan file GitHub (`blob` → `raw`) dengan perlindungan anti-SSRF, batas `120 KB`, dan sanitasi teks.
+
+### 4. Smart Memory & Internal Scan Workspace
 - Otomatis memindai folder proyek saat dibuka untuk memeriksa **memory**, **skill**, dan **koneksi GitHub**.
 - Jika belum tersedia, otomatis menyiapkan folder `.autoxai/` di dalam folder proyek:
   ```text
@@ -34,19 +44,23 @@
       ├── skills/              # Skill AI khusus proyek
       └── github.json          # Metadata repo & referensi Deploy Key (tanpa private key)
   ```
-- Otomatis memperbarui/memisahkan memori saat berganti pekerjaan atau berpindah proyek.
+- Auto-update memori per-proyek, catatan disematkan (*pinned*), filter sanitasi rahasia, pause/resume, reset, dan **Ringkas Chat → Memori**.
 - Secara default `.autoxai/memory/` ditambahkan ke `.gitignore` (pribadi).
 
-### 4. Skill AI
-- **240 skill dasar bawaan** otomatis tersedia di Global Skills saat instalasi pertama (desain UI/UX, web builder, Three.js/WebGPU, GSAP, Motion, Nuxt, Vue, CodeIgniter/CI4, OWASP/Security Audit, dll.).
-- Mendukung instruksi dan alur kerja khusus berbasis Markdown dengan frontmatter YAML (`SKILL.md` atau `.autoxai/skills/*.md`).
-- Dilengkapi kotak pencarian, filter (`Semua` / `Aktif` / `Proyek` / `Global`), Skill Builder, dan tombol **Pulihkan Dasar**.
+### 5. Skill AI
+- **240 skill dasar bawaan** (`assets/default-skills/`) otomatis tersedia di Global Skills saat instalasi pertama (UI/UX, design system, taste skill, web builder, Three.js/WebGPU, GSAP, Motion, Nuxt, Vue, CodeIgniter/CI4, OWASP/Security Audit, dll.).
+- Format Markdown + frontmatter YAML (`SKILL.md` / `.autoxai/skills/*.md`) untuk cakupan proyek maupun global.
+- Dilengkapi kotak pencarian, filter (`Semua` / `Aktif` / `Proyek` / `Global`), pagination, Skill Builder, `/skill <nama>`, saran otomatis, dan tombol **Pulihkan Dasar**.
 
-### 5. Koneksi GitHub (Deploy Key Only)
+### 6. Koneksi GitHub (Deploy Key Only)
 - Autentikasi murni menggunakan **SSH Deploy Key** (tanpa PAT maupun OAuth akun penuh).
 - Private key disimpan di `~/.ssh/` dengan prefix `autoxai_*` (tetap aman saat ekstensi di-uninstall/install ulang dan terisolasi dari kunci SSH lain).
-- Manajemen kunci penuh: buat kunci baru (`ed25519`), impor, salin public key, uji koneksi, rotasi, dan hapus.
+- Manajemen kunci penuh: buat kunci baru (`ed25519`), impor, pindai `~/.ssh/autoxai_*`, salin public key, uji koneksi, rotasi, dan hapus.
 - Mendukung `clone`, `fetch`, `pull`, serta **`push` dengan konfirmasi wajib** dari pengguna.
+
+### 7. Backup & Restore Terenkripsi (`.axbk`)
+- Ekspor & pulihkan **seluruh data** lintas perangkat: provider + **API key**, **Smart Memory**, **Skill AI** (global & proyek), serta koneksi **GitHub Deploy Key** (+ passphrase & isi file kunci SSH).
+- Enkripsi **`AES-256-GCM` + `scrypt`** dengan format biner khusus `AXBK` dan passphrase wajib (minimal 8 karakter).
 
 ---
 
@@ -54,16 +68,18 @@
 
 `autoXai` didistribusikan secara pribadi/internal dalam bentuk file `.vsix` yang dirilis melalui **GitHub Releases** (sesuai Git tag `vX.Y.Z`).
 
+<!-- AUTOXAI_INSTALL:START -->
 ### Instal melalui VS Code UI
-1. Unduh file `autoxai-X.Y.Z.vsix` dari halaman Releases repositori ini.
+1. Unduh file `autoxai-1.4.0.vsix` dari [halaman Releases tag `v1.4.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.4.0).
 2. Buka **Extensions** di VS Code (`Ctrl+Shift+X`).
 3. Klik menu `...` (kanan atas panel Extensions) → **Install from VSIX...**.
-4. Pilih file `autoxai-X.Y.Z.vsix`.
+4. Pilih file `autoxai-1.4.0.vsix`.
 
-### Instal melalui Terminal (CLI)
+### Instal / Update melalui Terminal (CLI)
 ```bash
-code --install-extension autoxai-1.4.0.vsix
+code --install-extension autoxai-1.4.0.vsix --force
 ```
+<!-- AUTOXAI_INSTALL:END -->
 
 ### Uninstall
 - Lewat VS Code UI: buka **Extensions** → cari `autoXai` → klik **Uninstall**.
@@ -74,27 +90,35 @@ code --install-extension autoxai-1.4.0.vsix
 
 ---
 
+## 🏷️ Versi, Tag & Riwayat Release
+
+`autoXai` mengikuti **Semantic Versioning (`MAJOR.MINOR.PATCH`)** — versi di `package.json` (`X.Y.Z`), *annotated Git tag* (`vX.Y.Z`), paket rilis (`autoxai-X.Y.Z.vsix`), dan ringkasan di bawah ini disinkronkan otomatis lewat `npm run sync:readme` (dan ikut berjalan saat `npm run package`):
+
+<!-- AUTOXAI_RELEASES:START -->
+| Tag / Release | Tanggal | Paket `.vsix` | Ringkasan |
+| --- | --- | --- | --- |
+| [`v1.4.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.4.0) *(terbaru)* | 2026-12-19 | `autoxai-1.4.0.vsix` | Multi-Agent Orchestrator Mode (`src/agents/roles.ts`, `src/agents/orchestrator.ts`), Riset & Pembaca Referensi URL / GitHub (`src/context/urlReader.ts`, `/research`) |
+| [`v1.3.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.3.0) | 2026-12-19 | `autoxai-1.3.0.vsix` | Multimodal Gambar / Screenshot di Chat (`ChatTab.tsx` + 4 Adapter Native), Capability Tags, Role & Smart Conditional Routing (`modelRouter.ts`) |
+| [`v1.2.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.2.0) | 2026-12-19 | `autoxai-1.2.0.vsix` | 240 Skill Dasar Bawaan (`assets/default-skills/`), Pencarian, Filter, & Pagination di Tab Skills |
+| [`v1.1.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.1.0) | 2026-12-19 | `autoxai-1.1.0.vsix` | Backup & Restore Terenkripsi Khusus `autoXai` (`.axbk`), Jawaban default AI lebih netral & rapi |
+| [`v1.0.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.0.1) | 2026-12-19 | `autoxai-1.0.1.vsix` | Keandalan chat & diagnostik error |
+| [`v1.0.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.0.0) | 2026-12-19 | `autoxai-1.0.0.vsix` | Fase 1 — Setup & Fondasi Proyek, Fase 2 — Pengaturan Otomatis API AI & Auto Pindah Model |
+<!-- AUTOXAI_RELEASES:END -->
+
+---
+
 ## 💻 Pengembangan Lokal
 
 ```bash
 npm install
-npm test         # 13 unit test otomatis (node:test + esbuild)
+npm test         # 27 unit test otomatis (node:test + esbuild)
+npm run sync:readme  # sinkronkan versi, tag, & tabel release di README.md
 npm run verify   # typecheck (extension + webview), eslint, test, build production
-npm run package  # build + kemas file autoxai-X.Y.Z.vsix
+npm run package  # sync README + verify + kemas file autoxai-X.Y.Z.vsix
 npm run watch    # mode watch saat coding
 ```
 
 Tekan **`F5`** di VS Code pada folder proyek ini untuk membuka *Extension Development Host* dan mencoba panel `autoXai` di Activity Bar maupun Status Bar.
-
----
-
-## 🏷️ Versi, Tag & Release
-
-`autoXai` mengikuti **Semantic Versioning (`MAJOR.MINOR.PATCH`)**:
-- Versi manifest (`package.json`): `X.Y.Z`
-- Annotated Git tag: `vX.Y.Z`
-- File rilis: `autoxai-X.Y.Z.vsix`
-- Catatan perubahan dicatat di `CHANGELOG.md` dan dilampirkan bersama file `.vsix` pada setiap Release.
 
 ---
 
@@ -103,16 +127,18 @@ Tekan **`F5`** di VS Code pada folder proyek ini untuk membuka *Extension Develo
 - **API key & private Deploy Key** tidak pernah disimpan di workspace, `.autoxai/`, memori pekerjaan, `.vscode/settings.json`, maupun dikirim ke endpoint AI.
 - **Deploy Key saja** untuk GitHub — tidak meminta/menyimpan PAT atau token OAuth.
 - **Isolasi SSH lokal** menggunakan `core.sshCommand` / `GIT_SSH_COMMAND` tanpa menimpa konfigurasi SSH global.
+- **Anti-SSRF & sanitasi teks** pada pembaca URL/GitHub (`https://` publik saja), blokir file sensitif (`.env`, `*.pem`, `*.key`, `id_*`, `autoxai_*`, `node_modules/`), dan filter rahasia pada memori.
 - **Konfirmasi wajib** sebelum aksi tulis/perubahan kode penting atau `git push`.
+- **Backup & Restore terenkripsi (`.axbk`)** menggunakan `AES-256-GCM` + `scrypt` + passphrase pengguna.
 - **Tanpa telemetri** — data hanya dikirim ke endpoint AI yang dikonfigurasi pengguna.
-- **Backup & Restore terenkripsi (`.axbk`)** — file ekspor lintas perangkat dienkripsi dengan `AES-256-GCM` + `scrypt` + passphrase pengguna sehingga API key dan private key SSH tetap aman.
 
 ---
 
 ## 📚 Dokumentasi
 
-- [doc/PLANNING.md](./doc/PLANNING.md) — Dokumen perencanaan lengkap, arsitektur, struktur proyek, roadmap Fase 1–7, dan daftar keputusan teknis.
-- [CHANGELOG.md](./CHANGELOG.md) — Catatan perubahan per versi.
+- [doc/PLANNING.md](./doc/PLANNING.md) — Dokumen perencanaan lengkap, arsitektur, roadmap, dan log progres.
+- [doc/PEMBAGIAN_TUGAS.md](./doc/PEMBAGIAN_TUGAS.md) — Pembagian 11 peran lintas Web/Android/Desktop & 4 aturan koordinasi agent.
+- [CHANGELOG.md](./CHANGELOG.md) — Catatan perubahan detail tiap versi.
 - Repositori: https://github.com/mitracreativeenvironment-oss/autoXai
 
 ---
