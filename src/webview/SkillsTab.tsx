@@ -14,6 +14,7 @@ export interface SkillsTabProps {
   onSave: (input: SkillInput) => void;
   onDelete: (id: string) => void;
   onToggleActive: (id: string, active: boolean) => void;
+  onSetAllActive: (active: boolean) => void;
   onOpenFile: (id: string) => void;
   onRestoreDefaults: () => void;
 }
@@ -60,6 +61,7 @@ export function SkillsTab({
   onSave,
   onDelete,
   onToggleActive,
+  onSetAllActive,
   onOpenFile,
   onRestoreDefaults,
 }: SkillsTabProps) {
@@ -285,6 +287,24 @@ export function SkillsTab({
               }}
             >
               Global
+            </button>
+          </div>
+          <div className="context-chip-row" style={{ marginTop: 6 }}>
+            <button
+              type="button"
+              className="btn btn-small btn-primary"
+              disabled={activeCount === snapshot.skills.length}
+              onClick={() => onSetAllActive(true)}
+            >
+              Aktifkan Semua ({snapshot.skills.length})
+            </button>
+            <button
+              type="button"
+              className="btn btn-small btn-secondary"
+              disabled={activeCount === 0}
+              onClick={() => onSetAllActive(false)}
+            >
+              Nonaktifkan Semua
             </button>
           </div>
           <p className="muted-text" style={{ marginTop: 6 }}>

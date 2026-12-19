@@ -476,6 +476,18 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
         await this.skillManager.toggleActive(message.id, message.active);
         return;
       }
+      case 'skills:setAllActive': {
+        const count = await this.skillManager.setAllActive(message.active);
+        await this.pushSkillsSnapshot();
+        await this.postMessage({
+          type: 'skills:notice',
+          level: message.active ? 'success' : 'info',
+          message: message.active
+            ? `${count} skill diaktifkan. Saat chat, skill yang paling relevan dipilih otomatis agar tetap cepat & hemat token.`
+            : 'Semua skill dinonaktifkan.',
+        });
+        return;
+      }
       case 'skills:openFile': {
         const skill = (await this.skillManager.listSkills()).find((s) => s.id === message.id);
         if (skill) {

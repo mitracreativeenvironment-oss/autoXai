@@ -12,6 +12,78 @@ import type {
 const ACTIVE_SKILLS_KEY = 'autoxai.skills.activeIds.v1';
 const SEEDED_VERSION_KEY = 'autoxai.skills.seededDefaultVersion.v1';
 const DEFAULT_SKILLS_SEED_VERSION = '1.5.0-241skills';
+const MAX_INLINE_SKILLS = 5;
+const MAX_SKILLS_PROMPT_CHARS = 18_000;
+
+export function selectRelevantSkillsForPrompt(
+  activeSkills: SkillDefinition[],
+  userPrompt?: string,
+  extraSkill?: SkillDefinition,
+): { selected: SkillDefinition[]; omittedCount: number } {
+  const poolMap = new Map<string, SkillDefinition>();
+  for (const s of activeSkills) {
+    poolMap.set(s.id, s);
+  }
+  if (extraSkill) {
+    poolMap.set(extraSkill.id, extraSkill);
+  }
+  const pool = Array.from(poolMap.values());
+  if (pool.length === 0) {
+    return { selected: [], omittedCount: 0 };
+  }
+
+  const totalBodyChars = pool.reduce((sum, s) => sum + s.body.length + s.description.length, 0);
+  if (pool.length <= MAX_INLINE_SKILLS && totalBodyChars <= MAX_SKILLS_PROMPT_CHARS) {
+    return { selected: pool, omittedCount: 0 };
+  }
+
+  const tokens = Array.from(
+    new Set(
+      (userPrompt ?? '')
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((t) => t.length >= 3),
+    ),
+  );
+
+  const scoreSkill = (skill: SkillDefinition): number => {
+    if (extraSkill && skill.id === extraSkill.id) {
+      return Number.MAX_SAFE_INTEGER;
+    }
+    let score = skill.scope === 'workspace' ? 2 : 0;
+    const nameLower = `${skill.name} ${skill.slug}`.toLowerCase();
+    const metaLower = `${skill.description} ${skill.tags.join(' ')}`.toLowerCase();
+    for (const token of tokens) {
+      if (nameLower.includes(token)) {
+        score += 5;
+      } else if (metaLower.includes(token)) {
+        score += 2;
+      }
+    }
+    return score;
+  };
+
+  const ranked = pool
+    .map((skill, index) => ({ skill, index, score: scoreSkill(skill) }))
+    .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.index - b.index));
+
+  const selected: SkillDefinition[] = [];
+  let usedChars = 0;
+
+  for (const item of ranked) {
+    if (selected.length >= MAX_INLINE_SKILLS) {
+      break;
+    }
+    const estChars = item.skill.name.length + item.skill.description.length + item.skill.body.length;
+    if (selected.length > 0 && usedChars + estChars > MAX_SKILLS_PROMPT_CHARS) {
+      break;
+    }
+    selected.push(item.skill);
+    usedChars += estChars;
+  }
+
+  return { selected, omittedCount: Math.max(0, pool.length - selected.length) };
+}
 
 function toSlug(raw: string): string {
   const slug = raw
@@ -251,6 +323,19 @@ export class SkillManager implements vscode.Disposable {
     this.changeEmitter.fire();
   }
 
+  public async setAllActive(active: boolean): Promise<number> {
+    if (!active) {
+      await this.activeStorage.update(ACTIVE_SKILLS_KEY, []);
+      this.changeEmitter.fire();
+      return 0;
+    }
+    const skills = await this.listSkills();
+    const allIds = skills.map((s) => s.id);
+    await this.activeStorage.update(ACTIVE_SKILLS_KEY, allIds);
+    this.changeEmitter.fire();
+    return allIds.length;
+  }
+
   public async saveSkill(input: SkillInput): Promise<SkillDefinition> {
     const name = input.name.trim();
     if (!name) {
@@ -315,25 +400,32 @@ export class SkillManager implements vscode.Disposable {
     return skills.find((s) => s.slug === targetSlug || s.name.toLowerCase() === slugOrName.toLowerCase());
   }
 
-  public async buildPromptContext(extraSkill?: SkillDefinition): Promise<string | null> {
+  public async buildPromptContext(
+    extraSkill?: SkillDefinition,
+    userPrompt?: string,
+  ): Promise<string | null> {
     const all = await this.listSkills();
     const active = all.filter((s) => s.active);
-    const selectedMap = new Map<string, SkillDefinition>();
-    for (const s of active) {
-      selectedMap.set(s.id, s);
-    }
-    if (extraSkill) {
-      selectedMap.set(extraSkill.id, extraSkill);
-    }
+    const { selected, omittedCount } = selectRelevantSkillsForPrompt(
+      active,
+      userPrompt,
+      extraSkill,
+    );
 
-    if (selectedMap.size === 0) {
+    if (selected.length === 0) {
       return null;
     }
 
-    const blocks = Array.from(selectedMap.values()).map(
-      (skill) => `### Skill: ${skill.name}\n_${skill.description}_\n\n${skill.body}`,
-    );
-    return `## Skill AI Aktif\nIkuti instruksi skill berikut saat relevan dengan permintaan pengguna:\n\n${blocks.join('\n\n---\n\n')}`;
+    const blocks = selected.map((skill) => {
+      const body =
+        skill.body.length > 6_000 ? `${skill.body.slice(0, 6_000)}\n...(dipotong)` : skill.body;
+      return `### Skill: ${skill.name}\n_${skill.description}_\n\n${body}`;
+    });
+    const footer =
+      omittedCount > 0
+        ? `\n\n_(Catatan: ${omittedCount} skill aktif lainnya tidak dimuat penuh agar hemat konteks. Pengguna dapat memanggil skill spesifik lewat \`/skill <nama>\`.)_`
+        : '';
+    return `## Skill AI Aktif\nIkuti instruksi skill berikut saat relevan dengan permintaan pengguna:\n\n${blocks.join('\n\n---\n\n')}${footer}`;
   }
 
   private suggestSkillIds(skills: SkillDefinition[], languageId?: string): string[] {

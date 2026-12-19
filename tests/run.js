@@ -13,6 +13,7 @@ const testFiles = [
   'tests/routing.test.ts',
   'tests/orchestrator.test.ts',
   'tests/video.test.ts',
+  'tests/skillsPrompt.test.ts',
 ];
 
 const outDir = join(__dirname, '..', 'dist-test');

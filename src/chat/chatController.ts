@@ -289,7 +289,7 @@ export class ChatController {
     try {
       const [memoryPrompt, skillsPrompt] = await Promise.all([
         this.memoryStore.buildPromptContext(),
-        this.skillManager.buildPromptContext(invokedSkill),
+        this.skillManager.buildPromptContext(invokedSkill, content),
       ]);
 
       const systemParts = [BASE_SYSTEM_PROMPT];

@@ -106,6 +106,7 @@ export type WebviewToHostMessage =
   | { type: 'skills:save'; input: SkillInput }
   | { type: 'skills:delete'; id: string }
   | { type: 'skills:toggleActive'; id: string; active: boolean }
+  | { type: 'skills:setAllActive'; active: boolean }
   | { type: 'skills:openFile'; id: string }
   | { type: 'skills:restoreDefaults' }
   | { type: 'github:load' }

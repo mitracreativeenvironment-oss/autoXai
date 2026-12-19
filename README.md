@@ -3,7 +3,7 @@
 **autoXai** adalah ekstensi Visual Studio Code untuk penggunaan pribadi/internal yang menggabungkan **manajemen otomatis API AI**, **AI Chat multimodal**, **Multi-Agent Orchestrator**, **Smart Memory & internal scan proyek**, **240+ Skill AI**, **Backup terenkripsi (`.axbk`)**, serta **koneksi GitHub berbasis Deploy Key**.
 
 <!-- AUTOXAI_STATUS:START -->
-> **Versi / Tag Terbaru:** [`v1.5.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.0) · **Paket Rilis:** `autoxai-1.5.0.vsix`  
+> **Versi / Tag Terbaru:** [`v1.5.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.1) · **Paket Rilis:** `autoxai-1.5.1.vsix`  
 > Detail arsitektur, roadmap, dan pembagian tugas ada di [doc/PLANNING.md](./doc/PLANNING.md) & [doc/PEMBAGIAN_TUGAS.md](./doc/PEMBAGIAN_TUGAS.md).
 <!-- AUTOXAI_STATUS:END -->
 
@@ -70,14 +70,14 @@
 
 <!-- AUTOXAI_INSTALL:START -->
 ### Instal melalui VS Code UI
-1. Unduh file `autoxai-1.5.0.vsix` dari [halaman Releases tag `v1.5.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.0).
+1. Unduh file `autoxai-1.5.1.vsix` dari [halaman Releases tag `v1.5.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.1).
 2. Buka **Extensions** di VS Code (`Ctrl+Shift+X`).
 3. Klik menu `...` (kanan atas panel Extensions) → **Install from VSIX...**.
-4. Pilih file `autoxai-1.5.0.vsix`.
+4. Pilih file `autoxai-1.5.1.vsix`.
 
 ### Instal / Update melalui Terminal (CLI)
 ```bash
-code --install-extension autoxai-1.5.0.vsix --force
+code --install-extension autoxai-1.5.1.vsix --force
 ```
 <!-- AUTOXAI_INSTALL:END -->
 
@@ -97,7 +97,8 @@ code --install-extension autoxai-1.5.0.vsix --force
 <!-- AUTOXAI_RELEASES:START -->
 | Tag / Release | Tanggal | Paket `.vsix` | Ringkasan |
 | --- | --- | --- | --- |
-| [`v1.5.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.0) *(terbaru)* | 2026-12-19 | `autoxai-1.5.0.vsix` | Dukungan Video Kondisional — Analisis Video Pendek (`src/chat/videoHandler.ts`), Native Video Adapter (Gemini) |
+| [`v1.5.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.1) *(terbaru)* | 2026-12-19 | `autoxai-1.5.1.vsix` | Tombol `Aktifkan Semua` & `Nonaktifkan Semua` di Tab Skills (`SkillsTab.tsx`, `SkillManager.setAllActive()`), Smart Prompt Budget Guard (`selectRelevantSkillsForPrompt()`) |
+| [`v1.5.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.0) | 2026-12-19 | `autoxai-1.5.0.vsix` | Dukungan Video Kondisional — Analisis Video Pendek (`src/chat/videoHandler.ts`), Native Video Adapter (Gemini) |
 | [`v1.4.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.4.0) | 2026-12-19 | `autoxai-1.4.0.vsix` | Multi-Agent Orchestrator Mode (`src/agents/roles.ts`, `src/agents/orchestrator.ts`), Riset & Pembaca Referensi URL / GitHub (`src/context/urlReader.ts`, `/research`) |
 | [`v1.3.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.3.0) | 2026-12-19 | `autoxai-1.3.0.vsix` | Multimodal Gambar / Screenshot di Chat (`ChatTab.tsx` + 4 Adapter Native), Capability Tags, Role & Smart Conditional Routing (`modelRouter.ts`) |
 | [`v1.2.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.2.0) | 2026-12-19 | `autoxai-1.2.0.vsix` | 240 Skill Dasar Bawaan (`assets/default-skills/`), Pencarian, Filter, & Pagination di Tab Skills |

@@ -6,6 +6,15 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-19
+
+### Added
+- **Tombol `Aktifkan Semua` & `Nonaktifkan Semua` di Tab Skills (`SkillsTab.tsx`, `SkillManager.setAllActive()`)**:
+  - Memungkinkan mengaktifkan seluruh skill (241 skill) atau menonaktifkan semuanya dalam 1 klik.
+  - **Smart Prompt Budget Guard (`selectRelevantSkillsForPrompt()`)**: saat banyak skill aktif sekaligus (> 5 skill / > 18 KB), `autoXai` otomatis memilih maks. 5 skill yang paling relevan dengan pesan pengguna (plus skill dari `/skill <nama>`) agar tetap cepat, hemat token, dan tidak memicu limit konteks model.
+  - Chip skill aktif di atas composer Chat diringkas (maks. 5 chip + badge `+N skill aktif` menuju tab Skills).
+- Ditambahkan 2 unit test baru di `tests/skillsPrompt.test.ts` (total **33/33 lulus**).
+
 ## [1.5.0] - 2026-12-19
 
 ### Added

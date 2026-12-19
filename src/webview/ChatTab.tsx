@@ -43,6 +43,7 @@ export interface ChatTabProps {
   onInsertCode: (code: string) => void;
   onReplaceCode: (code: string) => void;
   onOpenProviders: () => void;
+  onOpenSkills: () => void;
   onToggleSkill: (id: string, active: boolean) => void;
 }
 
@@ -103,6 +104,7 @@ export function ChatTab({
   onInsertCode,
   onReplaceCode,
   onOpenProviders,
+  onOpenSkills,
   onToggleSkill,
 }: ChatTabProps) {
   const [draft, setDraft] = useState('');
@@ -483,7 +485,7 @@ export function ChatTab({
                   : 'Butuh Video / Vision + ffmpeg'}
             </span>
           )}
-          {activeSkills.map((skill) => (
+          {activeSkills.slice(0, 5).map((skill) => (
             <button
               key={skill.id}
               type="button"
@@ -494,6 +496,16 @@ export function ChatTab({
               {skill.name} ×
             </button>
           ))}
+          {activeSkills.length > 5 && (
+            <button
+              type="button"
+              className="skill-chip"
+              title={`${activeSkills.length} skill aktif (dipilih otomatis yang relevan saat chat). Klik untuk kelola.`}
+              onClick={onOpenSkills}
+            >
+              +{activeSkills.length - 5} skill aktif
+            </button>
+          )}
           {suggestedSkills.map((skill) => (
             <button
               key={skill.id}

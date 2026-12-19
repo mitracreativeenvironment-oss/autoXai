@@ -388,6 +388,7 @@ export function App() {
             onInsertCode={(code) => postToHost({ type: 'chat:insertCode', code })}
             onReplaceCode={(code) => postToHost({ type: 'chat:replaceCode', code })}
             onOpenProviders={() => handleSelectTab('providers')}
+            onOpenSkills={() => handleSelectTab('skills')}
             onToggleSkill={(id, active) =>
               postToHost({ type: 'skills:toggleActive', id, active })
             }
@@ -419,6 +420,7 @@ export function App() {
             onToggleActive={(id, active) =>
               postToHost({ type: 'skills:toggleActive', id, active })
             }
+            onSetAllActive={(active) => postToHost({ type: 'skills:setAllActive', active })}
             onOpenFile={(id) => postToHost({ type: 'skills:openFile', id })}
             onRestoreDefaults={() => postToHost({ type: 'skills:restoreDefaults' })}
           />
