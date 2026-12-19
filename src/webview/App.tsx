@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ChatSnapshotPayload, EditorSelectionContext } from '../shared/chat';
+import type { DiscoveredSshKey, GitHubSnapshotPayload } from '../shared/github';
 import type {
   AppStatusPayload,
   AppTab,
@@ -12,65 +13,18 @@ import type {
   ProviderInput,
   ProviderTestResult,
 } from '../shared/providers';
+import type { SkillsSnapshotPayload, TaskMemorySnapshot } from '../shared/workspace';
 import { ChatTab } from './ChatTab';
+import { GitHubTab } from './GitHubTab';
+import { MemoryTab } from './MemoryTab';
 import { ProvidersTab } from './ProvidersTab';
+import { SkillsTab } from './SkillsTab';
 
 const vscode = acquireVsCodeApi();
 
 function postToHost(message: WebviewToHostMessage): void {
   vscode.postMessage(message);
 }
-
-interface TabDef {
-  id: Exclude<AppTab, 'providers' | 'chat'>;
-  label: string;
-  phase: string;
-  title: string;
-  summary: string;
-  highlights: string[];
-}
-
-const INFO_TABS: TabDef[] = [
-  {
-    id: 'memory',
-    label: 'Memory',
-    phase: 'Fase 4',
-    title: 'Smart Memory & Internal Scan',
-    summary:
-      'Menjaga konteks tugas aktif dan otomatis memindai serta menyiapkan folder .autoxai/ di setiap proyek.',
-    highlights: [
-      'Auto-update memori saat berganti pekerjaan atau proyek',
-      'Auto-init .autoxai/memory/, skills/, dan github.json',
-      'Default otomatis memasukkan .autoxai/memory/ ke .gitignore',
-    ],
-  },
-  {
-    id: 'skills',
-    label: 'Skills',
-    phase: 'Fase 4',
-    title: 'Skill AI (Markdown)',
-    summary:
-      'Kumpulan instruksi dan alur kerja khusus berbasis SKILL.md / .autoxai/skills/*.md dengan YAML frontmatter.',
-    highlights: [
-      'Dukungan skill global dan skill khusus proyek',
-      'Aktivasi manual lewat picker atau /skill <nama>',
-      'Builder sederhana untuk membuat dan mengedit skill',
-    ],
-  },
-  {
-    id: 'github',
-    label: 'GitHub',
-    phase: 'Fase 5',
-    title: 'Koneksi GitHub (Deploy Key Only)',
-    summary:
-      'Manajemen koneksi SSH Deploy Key per-repositori di ~/.ssh/autoxai_* tanpa PAT atau token OAuth.',
-    highlights: [
-      'Generate ed25519, impor, salin public key, rotasi, dan hapus',
-      'Uji koneksi SSH & isolasi via core.sshCommand / GIT_SSH_COMMAND',
-      'Dukung read/fetch/pull serta write/push dengan konfirmasi wajib',
-    ],
-  },
-];
 
 const NAV_TABS: Array<{ id: AppTab; label: string }> = [
   { id: 'chat', label: 'Chat' },
@@ -89,6 +43,7 @@ export function App() {
     activeProviderId: null,
     cooldowns: [],
     failoverEvents: [],
+    stats: [],
   });
   const [chatSnapshot, setChatSnapshot] = useState<ChatSnapshotPayload>({
     sessions: [],
@@ -96,6 +51,7 @@ export function App() {
     isGenerating: false,
   });
   const [editorContext, setEditorContext] = useState<EditorSelectionContext | null>(null);
+  const [fileSuggestions, setFileSuggestions] = useState<string[]>([]);
   const [detectedCandidates, setDetectedCandidates] = useState<DetectedConfigCandidate[] | null>(
     null,
   );
@@ -108,6 +64,44 @@ export function App() {
     savedProviderId?: string;
   } | null>(null);
   const [chatNotice, setChatNotice] = useState<{
+    level: 'info' | 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [memorySnapshot, setMemorySnapshot] = useState<TaskMemorySnapshot>({
+    workspaceName: null,
+    workspacePath: null,
+    paused: false,
+    memoryContent: '',
+    activeTaskContent: '',
+    pinnedNotes: [],
+    lastUpdatedAt: null,
+    lastScan: null,
+    isSummarizing: false,
+  });
+  const [memoryNotice, setMemoryNotice] = useState<{
+    level: 'info' | 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [skillsSnapshot, setSkillsSnapshot] = useState<SkillsSnapshotPayload>({
+    skills: [],
+    activeSkillIds: [],
+    suggestedSkillIds: [],
+  });
+  const [skillsNotice, setSkillsNotice] = useState<{
+    level: 'info' | 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [githubSnapshot, setGithubSnapshot] = useState<GitHubSnapshotPayload>({
+    connections: [],
+    workspaceRepoUrl: null,
+    workspaceBranch: null,
+    sshDirPath: '',
+  });
+  const [discoveredKeys, setDiscoveredKeys] = useState<DiscoveredSshKey[] | null>(null);
+  const [selectedKeyPath, setSelectedKeyPath] = useState<string | null>(null);
+  const [githubBusyId, setGithubBusyId] = useState<string | null>(null);
+  const [githubBusyAction, setGithubBusyAction] = useState<string | null>(null);
+  const [githubNotice, setGithubNotice] = useState<{
     level: 'info' | 'success' | 'error';
     message: string;
   } | null>(null);
@@ -150,8 +144,42 @@ export function App() {
         case 'chat:editorContext':
           setEditorContext(msg.context);
           return;
+        case 'chat:fileSuggestions':
+          setFileSuggestions(msg.files);
+          return;
         case 'chat:notice':
           setChatNotice({ level: msg.level, message: msg.message });
+          return;
+        case 'memory:snapshot':
+          setMemorySnapshot(msg.payload);
+          return;
+        case 'memory:scanReport':
+          setMemorySnapshot((prev) => ({ ...prev, lastScan: msg.report }));
+          return;
+        case 'memory:notice':
+          setMemoryNotice({ level: msg.level, message: msg.message });
+          return;
+        case 'skills:snapshot':
+          setSkillsSnapshot(msg.payload);
+          return;
+        case 'skills:notice':
+          setSkillsNotice({ level: msg.level, message: msg.message });
+          return;
+        case 'github:snapshot':
+          setGithubSnapshot(msg.payload);
+          return;
+        case 'github:discoveredKeys':
+          setDiscoveredKeys(msg.keys);
+          return;
+        case 'github:selectedKeyPath':
+          setSelectedKeyPath(msg.path);
+          return;
+        case 'github:busy':
+          setGithubBusyId(msg.id);
+          setGithubBusyAction(msg.action);
+          return;
+        case 'github:notice':
+          setGithubNotice({ level: msg.level, message: msg.message });
           return;
         case 'chat:delta':
           setChatSnapshot((prev) => {
@@ -218,12 +246,23 @@ export function App() {
       postToHost({ type: 'providers:load' });
     } else if (tab === 'chat') {
       postToHost({ type: 'chat:load' });
+    } else if (tab === 'memory') {
+      postToHost({ type: 'memory:load' });
+    } else if (tab === 'skills') {
+      postToHost({ type: 'skills:load' });
+    } else if (tab === 'github') {
+      postToHost({ type: 'github:load' });
     }
   }, []);
 
   const handleClearDraftTest = useCallback(() => setDraftTestResult(null), []);
   const handleDismissProviderNotice = useCallback(() => setProviderNotice(null), []);
   const handleDismissChatNotice = useCallback(() => setChatNotice(null), []);
+  const handleClearFileSuggestions = useCallback(() => setFileSuggestions([]), []);
+  const handleDismissMemoryNotice = useCallback(() => setMemoryNotice(null), []);
+  const handleDismissSkillsNotice = useCallback(() => setSkillsNotice(null), []);
+  const handleDismissGitHubNotice = useCallback(() => setGithubNotice(null), []);
+  const handleClearSelectedKeyPath = useCallback(() => setSelectedKeyPath(null), []);
 
   const handleTestSaved = useCallback((id: string) => {
     setTestingProviderId(id);
@@ -241,8 +280,18 @@ export function App() {
     postToHost({ type: 'providers:detect' });
   }, []);
 
+  const handleScanSshDir = useCallback(() => {
+    setDiscoveredKeys(null);
+    postToHost({ type: 'github:scanSshDir' });
+  }, []);
+
   const hasEnabledProvider = providersState.providers.some((p) => p.enabled);
-  const currentInfoTab = INFO_TABS.find((t) => t.id === activeTab) ?? INFO_TABS[0];
+  const activeSkills = skillsSnapshot.skills
+    .filter((s) => s.active)
+    .map((s) => ({ id: s.id, name: s.name }));
+  const suggestedSkills = skillsSnapshot.skills
+    .filter((s) => skillsSnapshot.suggestedSkillIds.includes(s.id))
+    .map((s) => ({ id: s.id, name: s.name }));
 
   return (
     <div className={`app ${activeTab === 'chat' ? 'app-chat' : ''}`}>
@@ -276,9 +325,13 @@ export function App() {
           <ChatTab
             snapshot={chatSnapshot}
             editorContext={editorContext}
+            fileSuggestions={fileSuggestions}
             hasProvider={hasEnabledProvider}
             activeProviderLabel={status?.activeProviderLabel ?? null}
             activeModel={status?.activeModel ?? null}
+            memoryActive={!memorySnapshot.paused}
+            activeSkills={activeSkills}
+            suggestedSkills={suggestedSkills}
             notice={chatNotice}
             onDismissNotice={handleDismissChatNotice}
             onNewSession={() => postToHost({ type: 'chat:newSession' })}
@@ -288,17 +341,77 @@ export function App() {
               postToHost({ type: 'chat:send', content, includeSelection })
             }
             onStop={() => postToHost({ type: 'chat:stop' })}
+            onSearchFiles={(query) => postToHost({ type: 'chat:searchFiles', query })}
+            onClearFileSuggestions={handleClearFileSuggestions}
             onCopyCode={(code) => postToHost({ type: 'chat:copyCode', code })}
             onInsertCode={(code) => postToHost({ type: 'chat:insertCode', code })}
             onReplaceCode={(code) => postToHost({ type: 'chat:replaceCode', code })}
             onOpenProviders={() => handleSelectTab('providers')}
+            onToggleSkill={(id, active) =>
+              postToHost({ type: 'skills:toggleActive', id, active })
+            }
           />
-        ) : activeTab === 'providers' ? (
+        ) : activeTab === 'memory' ? (
+          <MemoryTab
+            snapshot={memorySnapshot}
+            notice={memoryNotice}
+            onDismissNotice={handleDismissMemoryNotice}
+            onRescan={() => postToHost({ type: 'memory:rescan' })}
+            onSave={(memoryContent, activeTaskContent) =>
+              postToHost({ type: 'memory:save', memoryContent, activeTaskContent })
+            }
+            onSetPaused={(paused) => postToHost({ type: 'memory:setPaused', paused })}
+            onAddPin={(note) => postToHost({ type: 'memory:addPin', note })}
+            onRemovePin={(index) => postToHost({ type: 'memory:removePin', index })}
+            onResetActiveTask={() => postToHost({ type: 'memory:resetActiveTask' })}
+            onSummarizeChat={() => postToHost({ type: 'memory:summarizeChat' })}
+            onOpenFile={(file) => postToHost({ type: 'memory:openFile', file })}
+          />
+        ) : activeTab === 'skills' ? (
+          <SkillsTab
+            snapshot={skillsSnapshot}
+            hasWorkspace={Boolean(status?.workspacePath)}
+            notice={skillsNotice}
+            onDismissNotice={handleDismissSkillsNotice}
+            onSave={(input) => postToHost({ type: 'skills:save', input })}
+            onDelete={(id) => postToHost({ type: 'skills:delete', id })}
+            onToggleActive={(id, active) =>
+              postToHost({ type: 'skills:toggleActive', id, active })
+            }
+            onOpenFile={(id) => postToHost({ type: 'skills:openFile', id })}
+          />
+        ) : activeTab === 'github' ? (
+          <GitHubTab
+            snapshot={githubSnapshot}
+            discoveredKeys={discoveredKeys}
+            selectedKeyPath={selectedKeyPath}
+            busyId={githubBusyId}
+            busyAction={githubBusyAction}
+            notice={githubNotice}
+            onDismissNotice={handleDismissGitHubNotice}
+            onClearSelectedKeyPath={handleClearSelectedKeyPath}
+            onGenerate={(input) => postToHost({ type: 'github:generate', input })}
+            onImport={(input) => postToHost({ type: 'github:import', input })}
+            onUpdate={(input) => postToHost({ type: 'github:update', input })}
+            onDelete={(id) => postToHost({ type: 'github:delete', id })}
+            onRotate={(id) => postToHost({ type: 'github:rotate', id })}
+            onTest={(id) => postToHost({ type: 'github:test', id })}
+            onCopyPublicKey={(id) => postToHost({ type: 'github:copyPublicKey', id })}
+            onApplyToWorkspace={(id) => postToHost({ type: 'github:applyToWorkspace', id })}
+            onScanSshDir={handleScanSshDir}
+            onBrowsePrivateKey={() => postToHost({ type: 'github:browsePrivateKey' })}
+            onGitAction={(id, action) => postToHost({ type: 'github:gitAction', id, action })}
+            onOpenDeployKeysPage={(repoUrl) =>
+              postToHost({ type: 'github:openDeployKeysPage', repoUrl })
+            }
+          />
+        ) : (
           <ProvidersTab
             providers={providersState.providers}
             activeProviderId={providersState.activeProviderId}
             cooldowns={providersState.cooldowns}
             failoverEvents={providersState.failoverEvents}
+            stats={providersState.stats}
             detectedCandidates={detectedCandidates}
             testingProviderId={testingProviderId}
             testingDraft={testingDraft}
@@ -322,67 +435,8 @@ export function App() {
               postToHost({ type: 'providers:importDetected', candidateId })
             }
             onClearCooldowns={() => postToHost({ type: 'providers:clearCooldowns' })}
+            onResetStats={() => postToHost({ type: 'providers:resetStats' })}
           />
-        ) : (
-          <>
-            <section className="card">
-              <div className="card-header">
-                <h2 className="card-title">{currentInfoTab.title}</h2>
-                <span className="phase-pill">{currentInfoTab.phase}</span>
-              </div>
-              <p className="card-summary">{currentInfoTab.summary}</p>
-              <ul className="feature-list">
-                {currentInfoTab.highlights.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </section>
-
-            <section className="card status-card">
-              <h3 className="section-title">Status Ekstensi</h3>
-              <dl className="status-grid">
-                <dt>Workspace</dt>
-                <dd title={status?.workspacePath ?? ''}>
-                  {status?.workspaceName ?? 'Belum ada folder terbuka'}
-                </dd>
-                <dt>Provider Aktif</dt>
-                <dd>{status?.activeProviderLabel ?? 'Belum dikonfigurasi'}</dd>
-                <dt>Model Aktif</dt>
-                <dd>{status?.activeModel ?? '-'}</dd>
-                <dt>Auto Failover</dt>
-                <dd>
-                  {status?.autoFailover
-                    ? status.isFallbackActive
-                      ? 'Aktif (Fallback)'
-                      : 'Aktif'
-                    : 'Nonaktif'}
-                </dd>
-                <dt>Auto .autoxai/</dt>
-                <dd>{status?.autoCreateWorkspaceFolder ? 'Aktif' : 'Nonaktif'}</dd>
-                <dt>Gitignore Memory</dt>
-                <dd>{status?.gitignoreMemory ? 'Aktif' : 'Nonaktif'}</dd>
-              </dl>
-
-              <div className="action-row">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() =>
-                    postToHost({ type: 'runCommand', command: 'autoxai.showQuickMenu' })
-                  }
-                >
-                  Menu Cepat
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => handleSelectTab('providers')}
-                >
-                  Providers
-                </button>
-              </div>
-            </section>
-          </>
         )}
       </main>
     </div>

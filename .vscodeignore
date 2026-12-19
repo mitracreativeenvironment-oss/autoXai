@@ -1,6 +1,9 @@
 .vscode/**
 .vscode-test/**
+.autoxai/**
 src/**
+tests/**
+dist-test/**
 node_modules/**
 media/*.psd
 .gitignore

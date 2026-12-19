@@ -1,11 +1,16 @@
 import { randomUUID } from 'node:crypto';
+import { getActiveEditorContext } from '../context/editorContext';
+import { resolveFileMentions } from '../context/fileMentions';
+import type { TaskMemoryStore } from '../memory/taskMemoryStore';
 import type { ModelFailoverManager } from '../providers/failoverManager';
 import { getProviderAdapter } from '../providers/registry';
 import { isAbortError } from '../providers/streamHelpers';
 import { toAdapterProfile, type LlmMessage } from '../providers/types';
-import { getActiveEditorContext } from '../context/editorContext';
 import type { ChatMessage } from '../shared/chat';
+import type { SkillDefinition } from '../shared/workspace';
+import type { SkillManager } from '../skills/skillManager';
 import type { ChatStore } from './chatStore';
+import { resolveQuickAction } from './quickActions';
 
 export interface ChatStreamCallbacks {
   onSnapshot: () => Promise<void>;
@@ -27,9 +32,10 @@ export interface ChatStreamCallbacks {
     error?: string;
     cancelled?: boolean;
   }) => Promise<void>;
+  onNotice?: (level: 'info' | 'success' | 'error', message: string) => Promise<void>;
 }
 
-const SYSTEM_PROMPT =
+const BASE_SYSTEM_PROMPT =
   'Kamu adalah autoXai, asisten AI coding & produktivitas kerja di dalam VS Code. Jawablah ringkas, jelas, dan akurat dalam bahasa yang sama dengan pengguna. Gunakan blok kode Markdown berlabel bahasa saat menampilkan kode.';
 
 export class ChatController {
@@ -38,6 +44,8 @@ export class ChatController {
   constructor(
     public readonly store: ChatStore,
     private readonly failoverManager: ModelFailoverManager,
+    private readonly memoryStore: TaskMemoryStore,
+    private readonly skillManager: SkillManager,
   ) {}
 
   public isGenerating(): boolean {
@@ -58,9 +66,36 @@ export class ChatController {
     if (this.activeAbort) {
       return;
     }
-    const content = rawContent.trim();
-    if (!content) {
+    const trimmedInput = rawContent.trim();
+    if (!trimmedInput) {
       return;
+    }
+
+    let content = trimmedInput;
+    let invokedSkill: SkillDefinition | undefined;
+
+    const skillCmdMatch = trimmedInput.match(/^\/skill\s+(\S+)(?:\s+([\s\S]*))?$/i);
+    if (skillCmdMatch) {
+      const targetName = skillCmdMatch[1];
+      const remainder = (skillCmdMatch[2] ?? '').trim();
+      const foundSkill = await this.skillManager.findBySlug(targetName);
+      if (!foundSkill) {
+        await callbacks.onNotice?.(
+          'error',
+          `Skill "${targetName}" tidak ditemukan. Cek tab Skills untuk melihat daftar skill.`,
+        );
+        return;
+      }
+      await this.skillManager.toggleActive(foundSkill.id, true);
+      if (!remainder) {
+        await callbacks.onNotice?.(
+          'success',
+          `Skill "${foundSkill.name}" diaktifkan untuk sesi ini.`,
+        );
+        return;
+      }
+      invokedSkill = foundSkill;
+      content = remainder;
     }
 
     let session = this.store.getActiveSession();
@@ -68,18 +103,52 @@ export class ChatController {
       session = await this.store.createSession();
     }
 
-    let composedUserContent = content;
-    if (includeSelection) {
-      const editorCtx = getActiveEditorContext();
-      if (editorCtx?.selectionText) {
-        composedUserContent = `${content}\n\n---\nKonteks seleksi (${editorCtx.fileName}):\n\`\`\`${editorCtx.languageId}\n${editorCtx.selectionText}\n\`\`\``;
-      }
+    const quickMatch = resolveQuickAction(content);
+    const effectiveIncludeFullFile = Boolean(quickMatch);
+    const editorCtx = getActiveEditorContext({
+      includeFullFileIfNoSelection: includeSelection && effectiveIncludeFullFile,
+    });
+
+    if (includeSelection && editorCtx?.isSensitive) {
+      await callbacks.onNotice?.(
+        'info',
+        `File sensitif "${editorCtx.fileName}" tidak dilampirkan otomatis demi keamanan.`,
+      );
+    }
+
+    const { files: mentionedFiles, warnings: mentionWarnings } = await resolveFileMentions(content);
+    if (mentionWarnings.length > 0) {
+      await callbacks.onNotice?.('info', mentionWarnings.join(' '));
+    }
+
+    let promptBody = quickMatch
+      ? quickMatch.extraText
+        ? `${quickMatch.action.prompt}\n${quickMatch.extraText}`
+        : quickMatch.action.prompt
+      : content;
+
+    const contextSections: string[] = [];
+    if (includeSelection && editorCtx?.selectionText) {
+      const label = editorCtx.hasSelection ? 'Konteks seleksi' : 'Konteks file aktif';
+      contextSections.push(
+        `${label} (${editorCtx.fileName}):\n\`\`\`${editorCtx.languageId}\n${editorCtx.selectionText}\n\`\`\``,
+      );
+    }
+
+    for (const file of mentionedFiles) {
+      contextSections.push(
+        `Referensi @${file.relativePath}:\n\`\`\`${file.languageId}\n${file.content}\n\`\`\``,
+      );
+    }
+
+    if (contextSections.length > 0) {
+      promptBody = `${promptBody}\n\n---\n${contextSections.join('\n\n')}`;
     }
 
     const userMessage: ChatMessage = {
       id: randomUUID(),
       role: 'user',
-      content: composedUserContent,
+      content: promptBody,
       createdAt: new Date().toISOString(),
     };
     session = await this.store.appendMessage(session.id, userMessage);
@@ -98,8 +167,21 @@ export class ChatController {
     this.activeAbort = abortController;
     await callbacks.onSnapshot();
 
+    const [memoryPrompt, skillsPrompt] = await Promise.all([
+      this.memoryStore.buildPromptContext(),
+      this.skillManager.buildPromptContext(invokedSkill),
+    ]);
+
+    const systemParts = [BASE_SYSTEM_PROMPT];
+    if (memoryPrompt) {
+      systemParts.push(memoryPrompt);
+    }
+    if (skillsPrompt) {
+      systemParts.push(skillsPrompt);
+    }
+
     const historyMessages: LlmMessage[] = [
-      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'system', content: systemParts.join('\n\n') },
       ...session.messages
         .filter((m) => m.id !== assistantMessageId && !m.error && m.content.trim().length > 0)
         .map((m) => ({
@@ -161,6 +243,17 @@ export class ChatController {
         model: usedModel,
         switchedFrom: usedSwitchedFrom,
       });
+
+      if (accumulated.trim()) {
+        await this.memoryStore
+          .updateActiveTaskFromTurn({
+            taskTitle: session.title,
+            userMessage: content,
+            assistantSummary: accumulated,
+            activeFile: editorCtx?.fileName ?? null,
+          })
+          .catch(() => undefined);
+      }
 
       this.activeAbort = null;
       await callbacks.onDone({

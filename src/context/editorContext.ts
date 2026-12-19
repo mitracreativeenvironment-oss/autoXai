@@ -1,19 +1,62 @@
 import * as vscode from 'vscode';
+import { sanitizeMemoryText } from '../memory/privacy';
 import type { EditorSelectionContext } from '../shared/chat';
+import { isSensitiveFilePath } from './fileMentions';
 
-export function getActiveEditorContext(): EditorSelectionContext | null {
+const MAX_ACTIVE_FILE_CHARS = 12_000;
+
+export function getActiveEditorContext(options?: {
+  includeFullFileIfNoSelection?: boolean;
+}): EditorSelectionContext | null {
   const editor = vscode.window.activeTextEditor;
   if (!editor) {
     return null;
   }
   const doc = editor.document;
-  const fileName = vscode.workspace.asRelativePath(doc.uri, false);
-  const selectionText = editor.selection.isEmpty ? undefined : doc.getText(editor.selection);
+  const fileName = vscode.workspace.asRelativePath(doc.uri, false).replace(/\\/g, '/');
+
+  if (isSensitiveFilePath(fileName)) {
+    return {
+      fileName,
+      languageId: doc.languageId,
+      selectionText: undefined,
+      hasSelection: false,
+      isSensitive: true,
+    };
+  }
+
+  if (!editor.selection.isEmpty) {
+    const selectionText = sanitizeMemoryText(doc.getText(editor.selection));
+    return {
+      fileName,
+      languageId: doc.languageId,
+      selectionText,
+      hasSelection: selectionText.length > 0,
+      isSensitive: false,
+    };
+  }
+
+  if (options?.includeFullFileIfNoSelection) {
+    const fullText = doc.getText();
+    const trimmed =
+      fullText.length > MAX_ACTIVE_FILE_CHARS
+        ? `${fullText.slice(0, MAX_ACTIVE_FILE_CHARS)}\n... [dipotong di ${MAX_ACTIVE_FILE_CHARS} karakter]`
+        : fullText;
+    return {
+      fileName,
+      languageId: doc.languageId,
+      selectionText: sanitizeMemoryText(trimmed),
+      hasSelection: false,
+      isSensitive: false,
+    };
+  }
+
   return {
     fileName,
     languageId: doc.languageId,
-    selectionText,
-    hasSelection: Boolean(selectionText && selectionText.length > 0),
+    selectionText: undefined,
+    hasSelection: false,
+    isSensitive: false,
   };
 }
 

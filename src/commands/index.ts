@@ -4,6 +4,7 @@ import { detectProviderConfigs } from '../config/autoDetect';
 import type { ModelFailoverManager } from '../providers/failoverManager';
 import { getProviderAdapter } from '../providers/registry';
 import { toAdapterProfile } from '../providers/types';
+import type { WorkspaceScanner } from '../scanner/workspaceScanner';
 import type { AppTab } from '../shared/protocol';
 import type { MainViewProvider } from '../ui/mainViewProvider';
 
@@ -16,6 +17,7 @@ export function registerCommands(
   mainViewProvider: MainViewProvider,
   configManager: ApiConfigManager,
   failoverManager: ModelFailoverManager,
+  workspaceScanner: WorkspaceScanner,
 ): void {
   const openPanel = vscode.commands.registerCommand('autoxai.openPanel', async () => {
     await mainViewProvider.revealTab('chat');
@@ -168,22 +170,22 @@ export function registerCommands(
       },
       {
         label: '$(database) Smart Memory',
-        description: 'Memori pekerjaan aktif (Fase 4)',
+        description: 'Memori pekerjaan & scan .autoxai/',
         action: { kind: 'tab', tab: 'memory' },
       },
       {
         label: '$(sparkle) Skill AI',
-        description: 'Daftar & builder skill Markdown (Fase 4)',
+        description: 'Daftar & builder skill Markdown',
         action: { kind: 'tab', tab: 'skills' },
       },
       {
         label: '$(key) GitHub Deploy Key',
-        description: 'Manajemen kunci SSH per-repo (Fase 5)',
+        description: 'Manajemen kunci SSH per-repo',
         action: { kind: 'tab', tab: 'github' },
       },
       {
         label: '$(refresh) Rescan Workspace',
-        description: 'Pindai folder .autoxai/ (Fase 4)',
+        description: 'Pindai ulang folder .autoxai/',
         action: { kind: 'command', command: 'autoxai.rescanWorkspace' },
       },
     ];
@@ -213,10 +215,40 @@ export function registerCommands(
       );
       return;
     }
-    void vscode.window.showInformationMessage(
-      `autoXai: Workspace "${firstFolder.name}" terdeteksi. Fitur internal scan otomatis (.autoxai/) akan aktif pada Fase 4.`,
-    );
+    const report = await workspaceScanner.scan();
+    await mainViewProvider.pushScanReport(report);
+    await mainViewProvider.pushMemorySnapshot();
+    await mainViewProvider.pushSkillsSnapshot();
     await mainViewProvider.pushStatus();
+
+    const detail =
+      report.createdItems.length > 0
+        ? `Dibuat otomatis: ${report.createdItems.join(', ')}.`
+        : `Memory: ${report.memoryExists ? 'ada' : 'belum ada'}, Skill: ${report.skillCount}, GitHub config: ${report.githubConfigExists ? 'ada' : 'belum ada'}.`;
+
+    void vscode.window.showInformationMessage(`autoXai: Scan "${firstFolder.name}" selesai. ${detail}`);
+  });
+
+  const explainSelection = vscode.commands.registerCommand(
+    'autoxai.explainSelection',
+    async () => {
+      await mainViewProvider.runQuickChatAction('/explain');
+    },
+  );
+
+  const refactorSelection = vscode.commands.registerCommand(
+    'autoxai.refactorSelection',
+    async () => {
+      await mainViewProvider.runQuickChatAction('/refactor');
+    },
+  );
+
+  const fixSelection = vscode.commands.registerCommand('autoxai.fixSelection', async () => {
+    await mainViewProvider.runQuickChatAction('/fix');
+  });
+
+  const testSelection = vscode.commands.registerCommand('autoxai.testSelection', async () => {
+    await mainViewProvider.runQuickChatAction('/test');
   });
 
   context.subscriptions.push(
@@ -226,5 +258,9 @@ export function registerCommands(
     testActiveProvider,
     showQuickMenu,
     rescanWorkspace,
+    explainSelection,
+    refactorSelection,
+    fixSelection,
+    testSelection,
   );
 }

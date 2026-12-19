@@ -2,7 +2,7 @@
 
 **autoXai** adalah ekstensi Visual Studio Code untuk penggunaan pribadi/internal yang menggabungkan **manajemen otomatis API AI**, **AI Chat terintegrasi**, **Smart Memory & internal scan proyek**, **Skill AI**, serta **koneksi GitHub berbasis Deploy Key**.
 
-> **Status:** Fase 1–3 selesai (CRUD Provider AI + Test Koneksi + Failover + AI Chat MVP siap digunakan); menuju rilis `v0.1.0` (file `.vsix` belum dirilis).  
+> **Status:** Rilis **`v1.0.0`** — seluruh 5 tab utama & Fase 1–7 selesai (`npm run verify` lulus, 13 unit test lulus).  
 > Detail arsitektur, roadmap, dan keputusan teknis ada di [doc/PLANNING.md](./doc/PLANNING.md).
 
 ---
@@ -60,7 +60,7 @@
 
 ### Instal melalui Terminal (CLI)
 ```bash
-code --install-extension autoxai-X.Y.Z.vsix
+code --install-extension autoxai-1.0.0.vsix
 ```
 
 ### Uninstall
@@ -76,7 +76,9 @@ code --install-extension autoxai-X.Y.Z.vsix
 
 ```bash
 npm install
-npm run verify   # typecheck (extension + webview), eslint, build production
+npm test         # 13 unit test otomatis (node:test + esbuild)
+npm run verify   # typecheck (extension + webview), eslint, test, build production
+npm run package  # build + kemas file autoxai-X.Y.Z.vsix
 npm run watch    # mode watch saat coding
 ```
 

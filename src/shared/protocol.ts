@@ -1,12 +1,26 @@
 import type { ChatSnapshotPayload, EditorSelectionContext } from './chat';
 import type {
+  DiscoveredSshKey,
+  GenerateDeployKeyInput,
+  GitHubSnapshotPayload,
+  ImportDeployKeyInput,
+  UpdateDeployKeyInput,
+} from './github';
+import type {
   DetectedConfigCandidate,
   FailoverEvent,
   ProviderCooldownInfo,
+  ProviderFailoverStats,
   ProviderInput,
   ProviderProfile,
   ProviderTestResult,
 } from './providers';
+import type {
+  SkillInput,
+  SkillsSnapshotPayload,
+  TaskMemorySnapshot,
+  WorkspaceScanReport,
+} from './workspace';
 
 export type AppTab = 'chat' | 'providers' | 'memory' | 'skills' | 'github';
 
@@ -28,6 +42,7 @@ export interface ProvidersSnapshotPayload {
   activeProviderId: string | null;
   cooldowns: ProviderCooldownInfo[];
   failoverEvents: FailoverEvent[];
+  stats: ProviderFailoverStats[];
 }
 
 export type WebviewToHostMessage =
@@ -43,6 +58,7 @@ export type WebviewToHostMessage =
   | { type: 'providers:testSaved'; id: string }
   | { type: 'providers:testDraft'; input: ProviderInput }
   | { type: 'providers:clearCooldowns' }
+  | { type: 'providers:resetStats' }
   | { type: 'providers:detect' }
   | { type: 'providers:importDetected'; candidateId: string }
   | { type: 'chat:load' }
@@ -50,10 +66,38 @@ export type WebviewToHostMessage =
   | { type: 'chat:selectSession'; sessionId: string }
   | { type: 'chat:deleteSession'; sessionId: string }
   | { type: 'chat:send'; content: string; includeSelection: boolean }
+  | { type: 'chat:searchFiles'; query: string }
   | { type: 'chat:stop' }
   | { type: 'chat:copyCode'; code: string }
   | { type: 'chat:insertCode'; code: string }
-  | { type: 'chat:replaceCode'; code: string };
+  | { type: 'chat:replaceCode'; code: string }
+  | { type: 'memory:load' }
+  | { type: 'memory:rescan' }
+  | { type: 'memory:save'; memoryContent: string; activeTaskContent: string }
+  | { type: 'memory:setPaused'; paused: boolean }
+  | { type: 'memory:addPin'; note: string }
+  | { type: 'memory:removePin'; index: number }
+  | { type: 'memory:resetActiveTask' }
+  | { type: 'memory:summarizeChat' }
+  | { type: 'memory:openFile'; file: 'memory' | 'activeTask' | 'github' }
+  | { type: 'skills:load' }
+  | { type: 'skills:save'; input: SkillInput }
+  | { type: 'skills:delete'; id: string }
+  | { type: 'skills:toggleActive'; id: string; active: boolean }
+  | { type: 'skills:openFile'; id: string }
+  | { type: 'github:load' }
+  | { type: 'github:generate'; input: GenerateDeployKeyInput }
+  | { type: 'github:import'; input: ImportDeployKeyInput }
+  | { type: 'github:update'; input: UpdateDeployKeyInput }
+  | { type: 'github:delete'; id: string }
+  | { type: 'github:rotate'; id: string }
+  | { type: 'github:test'; id: string }
+  | { type: 'github:copyPublicKey'; id: string }
+  | { type: 'github:applyToWorkspace'; id: string }
+  | { type: 'github:scanSshDir' }
+  | { type: 'github:browsePrivateKey' }
+  | { type: 'github:gitAction'; id: string; action: 'clone' | 'fetch' | 'pull' | 'push' }
+  | { type: 'github:openDeployKeysPage'; repoUrl: string };
 
 export type HostToWebviewMessage =
   | { type: 'status'; payload: AppStatusPayload }
@@ -94,4 +138,15 @@ export type HostToWebviewMessage =
       cancelled?: boolean;
     }
   | { type: 'chat:editorContext'; context: EditorSelectionContext | null }
-  | { type: 'chat:notice'; level: 'info' | 'success' | 'error'; message: string };
+  | { type: 'chat:fileSuggestions'; files: string[] }
+  | { type: 'chat:notice'; level: 'info' | 'success' | 'error'; message: string }
+  | { type: 'memory:snapshot'; payload: TaskMemorySnapshot }
+  | { type: 'memory:scanReport'; report: WorkspaceScanReport }
+  | { type: 'memory:notice'; level: 'info' | 'success' | 'error'; message: string }
+  | { type: 'skills:snapshot'; payload: SkillsSnapshotPayload }
+  | { type: 'skills:notice'; level: 'info' | 'success' | 'error'; message: string }
+  | { type: 'github:snapshot'; payload: GitHubSnapshotPayload }
+  | { type: 'github:discoveredKeys'; keys: DiscoveredSshKey[] }
+  | { type: 'github:selectedKeyPath'; path: string }
+  | { type: 'github:busy'; id: string | null; action: string | null }
+  | { type: 'github:notice'; level: 'info' | 'success' | 'error'; message: string };

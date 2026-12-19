@@ -2,7 +2,7 @@
   "name": "autoxai",
   "displayName": "autoXai",
   "description": "Pengaturan otomatis API AI (CRUD + failover), AI Chat, Smart Memory (.autoxai/), Skill AI, dan koneksi GitHub berbasis Deploy Key.",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "publisher": "mitracreativeenvironment-oss",
   "private": true,
   "repository": {
@@ -70,6 +70,59 @@
         "command": "autoxai.testActiveProvider",
         "title": "Test Active Provider Connection",
         "category": "autoXai"
+      },
+      {
+        "command": "autoxai.explainSelection",
+        "title": "Explain Selection",
+        "category": "autoXai"
+      },
+      {
+        "command": "autoxai.refactorSelection",
+        "title": "Refactor Selection",
+        "category": "autoXai"
+      },
+      {
+        "command": "autoxai.fixSelection",
+        "title": "Fix Selection",
+        "category": "autoXai"
+      },
+      {
+        "command": "autoxai.testSelection",
+        "title": "Write Tests for Selection",
+        "category": "autoXai"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "submenu": "autoxai.editorSubmenu",
+          "group": "navigation@99",
+          "when": "editorHasSelection"
+        }
+      ],
+      "autoxai.editorSubmenu": [
+        {
+          "command": "autoxai.explainSelection",
+          "group": "1_actions@1"
+        },
+        {
+          "command": "autoxai.refactorSelection",
+          "group": "1_actions@2"
+        },
+        {
+          "command": "autoxai.fixSelection",
+          "group": "1_actions@3"
+        },
+        {
+          "command": "autoxai.testSelection",
+          "group": "1_actions@4"
+        }
+      ]
+    },
+    "submenus": [
+      {
+        "id": "autoxai.editorSubmenu",
+        "label": "autoXai"
       }
     ],
     "configuration": {
@@ -99,8 +152,9 @@
     "watch": "node esbuild.js --watch",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.webview.json",
     "lint": "eslint src esbuild.js",
-    "verify": "npm run typecheck && npm run lint && npm run build:prod",
-    "package": "npm run verify && vsce package --no-dependencies"
+    "test": "node tests/run.js",
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run build:prod",
+    "package": "npm run verify && npx --yes @vscode/vsce package --no-dependencies"
   },
   "dependencies": {
     "react": "^19.0.0",

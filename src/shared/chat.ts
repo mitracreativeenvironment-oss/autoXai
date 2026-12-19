@@ -36,4 +36,5 @@ export interface EditorSelectionContext {
   languageId: string;
   selectionText?: string;
   hasSelection: boolean;
+  isSensitive?: boolean;
 }

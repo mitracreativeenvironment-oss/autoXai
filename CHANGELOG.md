@@ -6,6 +6,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-19
+
 ### Added
 - **Fase 1 — Setup & Fondasi Proyek**:
   - Inisialisasi manifest ekstensi (`package.json`), TypeScript (`tsconfig.json` & `tsconfig.webview.json`), bundler `esbuild` dual-target (extension host + React webview), dan ESLint flat config.
@@ -23,3 +25,22 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
   - Integrasi penuh dengan `ModelFailoverManager` (otomatis pindah provider/model saat kendala sebelum selesai + reset chunk parsial agar jawaban tidak tercampur + badge `Fallback dari ...`).
   - Tab Webview **Chat** bertema `--vscode-*` dengan renderer Markdown aman tanpa `dangerouslySetInnerHTML`, serta tombol aksi cepat pada blok kode (*Copy*, *Insert* di kursor, *Replace* seleksi dengan konfirmasi modal).
   - Penyimpanan riwayat percakapan lokal per-workspace (`ChatStore`), *New Chat*, pindah/hapus sesi, dan opsi lampirkan seleksi kode aktif.
+- **Fase 4 — Smart Memory, Internal Scan (`.autoxai/`), & Skill AI**:
+  - `WorkspaceScanner` otomatis memindai folder proyek saat dibuka (atau *Rescan*), memeriksa **memory**, **skills**, dan metadata **GitHub**, serta otomatis membuat struktur `.autoxai/` dan menambahkan `.autoxai/memory/` ke `.gitignore` (default).
+  - `TaskMemoryStore` menyimpan & memperbarui memori aktif per-proyek (`memory.md` & `active-task.md`), menyaring pola rahasia sebelum disimpan/disuntikkan (`privacy.ts`), mendukung catatan disematkan (*pinned*), pause/resume, reset, edit manual, serta **Ringkas Chat → Memori** via AI.
+  - `SkillManager` berbasis Markdown + YAML frontmatter (`SKILL.md` / `*.md`) untuk cakupan proyek (`.autoxai/skills/`) dan global, dukungan multi-skill, perintah `/skill <nama>` di chat, saran skill otomatis berdasarkan bahasa file aktif, dan tab **Skills** dengan Skill Builder.
+- **Fase 5 — Koneksi GitHub (Deploy Key Only)**:
+  - `GitHubDeployKeyManager` (`execFile` aman tanpa shell injection, mempertahankan verifikasi host key SSH) untuk generate `ed25519` di `~/.ssh/autoxai_*`, impor kunci eksisting, pindai `~/.ssh/autoxai_*`, salin public key, rotasi kunci, edit mapping, dan hapus (dengan pilihan hapus file kunci untuk kunci terkelola).
+  - Passphrase opsional disimpan hanya di `SecretStorage`; `.autoxai/github.json` hanya menyimpan metadata aman (`repoUrl`, `keyLabel`, `keyPathRef`, `fingerprint`, `accessMode`).
+  - Uji koneksi (`git ls-remote`), isolasi SSH lokal (`core.sshCommand` / `GIT_SSH_COMMAND`), serta operasi `clone`, `fetch`, `pull`, dan **`push` dengan konfirmasi modal wajib**.
+  - Tab Webview **GitHub** lengkap — seluruh 5 tab utama (`Chat`, `Providers`, `Memory`, `Skills`, `GitHub`) kini aktif.
+- **Fase 6 — Produktivitas Kerja Lanjutan**:
+  - Quick Actions (`/explain`, `/refactor`, `/fix`, `/test`, `/doc`) sebagai perintah chat, chip cepat di atas composer, dan **submenu klik kanan editor (`autoXai`)** untuk seleksi kode.
+  - Dukungan `@file` dari workspace (`fileMentions.ts`) lengkap dengan autocomplete saat mengetik `@...`, sanitasi rahasia, batas ukuran file, dan blokir otomatis path luar workspace serta file sensitif (`.env`, `*.pem`, `*.key`, `id_*`, `autoxai_*`).
+  - Perlindungan file sensitif saat melampirkan konteks seleksi/file aktif dari editor secara otomatis.
+  - Statistik reliabilitas & latensi per-provider (`successCount`, `failureCount`, `failoverOutCount`, `avgLatencyMs`) di tab **Providers** beserta tombol *Reset Statistik*.
+- **Fase 7 — Pengujian, Audit Keamanan, Packaging `.vsix`, Tag & Release**:
+  - 13 unit test otomatis (`npm test` berbasis `node:test` + `esbuild`) mencakup sanitasi rahasia memori, Quick Actions, klasifikasi error HTTP & cooldown, normalisasi URL GitHub SSH, serta pemblokiran file sensitif.
+  - Perbaikan pemblokiran path root `node_modules/` pada `isSensitiveFilePath` yang tertangkap oleh unit test.
+  - Audit keamanan kode sumber (bebas `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `exec`, dan `StrictHostKeyChecking=no`; CSP nonce ketat; passphrase & API key hanya di `SecretStorage`).
+  - Packaging rilis `autoxai-1.0.0.vsix` & Git tag `v1.0.0`.

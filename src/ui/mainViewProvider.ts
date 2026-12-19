@@ -13,9 +13,16 @@ import {
   insertCodeAtCursor,
   replaceActiveSelection,
 } from '../context/editorContext';
+import { searchWorkspaceFiles } from '../context/fileMentions';
+import {
+  getDeployKeysSettingsUrl,
+  type GitHubDeployKeyManager,
+} from '../github/deployKeyManager';
+import type { TaskMemoryStore } from '../memory/taskMemoryStore';
 import type { ModelFailoverManager } from '../providers/failoverManager';
 import { getProviderAdapter } from '../providers/registry';
 import { toAdapterProfile } from '../providers/types';
+import { getAutoxaiPaths, type WorkspaceScanner } from '../scanner/workspaceScanner';
 import type {
   AppStatusPayload,
   AppTab,
@@ -24,6 +31,13 @@ import type {
   WebviewToHostMessage,
 } from '../shared/protocol';
 import type { ProviderInput } from '../shared/providers';
+import type {
+  GenerateDeployKeyInput,
+  ImportDeployKeyInput,
+  UpdateDeployKeyInput,
+} from '../shared/github';
+import type { SkillInput, WorkspaceScanReport } from '../shared/workspace';
+import type { SkillManager } from '../skills/skillManager';
 
 export class MainViewProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = 'autoxai.mainView';
@@ -37,6 +51,10 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
     private readonly configManager: ApiConfigManager,
     private readonly failoverManager: ModelFailoverManager,
     private readonly chatController: ChatController,
+    private readonly workspaceScanner: WorkspaceScanner,
+    private readonly memoryStore: TaskMemoryStore,
+    private readonly skillManager: SkillManager,
+    private readonly githubManager: GitHubDeployKeyManager,
   ) {}
 
   public resolveWebviewView(webviewView: vscode.WebviewView): void {
@@ -70,6 +88,7 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
 
     const editorDisposable = vscode.window.onDidChangeActiveTextEditor(() => {
       void this.pushEditorContext();
+      void this.pushSkillsSnapshot();
     });
 
     const selectionDisposable = vscode.window.onDidChangeTextEditorSelection(() => {
@@ -97,6 +116,17 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
     }
   }
 
+  public async runQuickChatAction(command: string): Promise<void> {
+    await this.revealTab('chat');
+    void this.chatController.sendMessage(command, true, {
+      onSnapshot: () => this.pushChatSnapshot(),
+      onDelta: (payload) => this.postMessage({ type: 'chat:delta', ...payload }),
+      onDone: (payload) => this.postMessage({ type: 'chat:done', ...payload }),
+      onNotice: (level, text) =>
+        this.postMessage({ type: 'chat:notice', level, message: text }),
+    });
+  }
+
   public async pushStatus(): Promise<void> {
     await this.postMessage({
       type: 'status',
@@ -110,6 +140,7 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
       activeProviderId: this.configManager.getActiveProviderId(),
       cooldowns: this.failoverManager.getCooldowns(),
       failoverEvents: this.failoverManager.getEvents(),
+      stats: this.failoverManager.getStats(),
     };
     await this.postMessage({ type: 'providers:snapshot', payload });
   }
@@ -128,6 +159,26 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
     });
   }
 
+  public async pushScanReport(report: WorkspaceScanReport): Promise<void> {
+    await this.postMessage({ type: 'memory:scanReport', report });
+  }
+
+  public async pushMemorySnapshot(): Promise<void> {
+    const payload = await this.memoryStore.readSnapshot(this.workspaceScanner.getLastReport());
+    await this.postMessage({ type: 'memory:snapshot', payload });
+  }
+
+  public async pushSkillsSnapshot(): Promise<void> {
+    const editorCtx = getActiveEditorContext();
+    const payload = await this.skillManager.getSnapshot(editorCtx?.languageId);
+    await this.postMessage({ type: 'skills:snapshot', payload });
+  }
+
+  public async pushGitHubSnapshot(): Promise<void> {
+    const payload = await this.githubManager.getSnapshot();
+    await this.postMessage({ type: 'github:snapshot', payload });
+  }
+
   private async handleMessage(message: WebviewToHostMessage): Promise<void> {
     switch (message.type) {
       case 'ready':
@@ -136,6 +187,9 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
         await this.pushProvidersSnapshot();
         await this.pushChatSnapshot();
         await this.pushEditorContext();
+        await this.pushMemorySnapshot();
+        await this.pushSkillsSnapshot();
+        await this.pushGitHubSnapshot();
         if (message.type === 'ready' && this.pendingTab) {
           await this.postMessage({ type: 'navigateTab', tab: this.pendingTab });
           this.pendingTab = undefined;
@@ -187,6 +241,15 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
         });
         return;
       }
+      case 'providers:resetStats': {
+        await this.failoverManager.resetStats();
+        await this.postMessage({
+          type: 'providers:notice',
+          level: 'info',
+          message: 'Statistik failover & latensi telah direset.',
+        });
+        return;
+      }
       case 'providers:detect': {
         await this.handleDetectConfigs();
         return;
@@ -230,11 +293,18 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
           onSnapshot: () => this.pushChatSnapshot(),
           onDelta: (payload) => this.postMessage({ type: 'chat:delta', ...payload }),
           onDone: (payload) => this.postMessage({ type: 'chat:done', ...payload }),
+          onNotice: (level, text) =>
+            this.postMessage({ type: 'chat:notice', level, message: text }),
         });
         return;
       }
       case 'chat:stop': {
         this.chatController.stop();
+        return;
+      }
+      case 'chat:searchFiles': {
+        const files = await searchWorkspaceFiles(message.query);
+        await this.postMessage({ type: 'chat:fileSuggestions', files });
         return;
       }
       case 'chat:copyCode': {
@@ -268,7 +338,515 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
         }
         return;
       }
+      case 'memory:load': {
+        await this.pushMemorySnapshot();
+        return;
+      }
+      case 'memory:rescan': {
+        const report = await this.workspaceScanner.scan();
+        await this.pushScanReport(report);
+        await this.pushMemorySnapshot();
+        await this.pushSkillsSnapshot();
+        const detail =
+          report.createdItems.length > 0
+            ? `Dibuat otomatis: ${report.createdItems.join(', ')}.`
+            : 'Semua file struktur .autoxai/ sudah tersedia.';
+        await this.postMessage({
+          type: 'memory:notice',
+          level: 'success',
+          message: `Scan selesai. ${detail}`,
+        });
+        return;
+      }
+      case 'memory:save': {
+        try {
+          await this.memoryStore.saveContents(message.memoryContent, message.activeTaskContent);
+          await this.postMessage({
+            type: 'memory:notice',
+            level: 'success',
+            message: 'Memori proyek berhasil disimpan.',
+          });
+        } catch (err) {
+          await this.postMessage({
+            type: 'memory:notice',
+            level: 'error',
+            message: err instanceof Error ? err.message : 'Gagal menyimpan memori.',
+          });
+        }
+        return;
+      }
+      case 'memory:setPaused': {
+        await this.memoryStore.setPaused(message.paused);
+        await this.postMessage({
+          type: 'memory:notice',
+          level: 'info',
+          message: message.paused
+            ? 'Smart Memory dijeda (tidak disuntikkan / diperbarui).'
+            : 'Smart Memory aktif kembali.',
+        });
+        return;
+      }
+      case 'memory:addPin': {
+        await this.memoryStore.addPinnedNote(message.note);
+        return;
+      }
+      case 'memory:removePin': {
+        await this.memoryStore.removePinnedNote(message.index);
+        return;
+      }
+      case 'memory:resetActiveTask': {
+        const confirm = await vscode.window.showWarningMessage(
+          'Reset isi active-task.md untuk proyek ini?',
+          { modal: true },
+          'Reset',
+        );
+        if (confirm === 'Reset') {
+          await this.memoryStore.resetActiveTask();
+          await this.postMessage({
+            type: 'memory:notice',
+            level: 'info',
+            message: 'Memori pekerjaan aktif telah direset.',
+          });
+        }
+        return;
+      }
+      case 'memory:summarizeChat': {
+        await this.handleSummarizeChat();
+        return;
+      }
+      case 'memory:openFile': {
+        await this.handleOpenWorkspaceFile(message.file);
+        return;
+      }
+      case 'skills:load': {
+        await this.pushSkillsSnapshot();
+        return;
+      }
+      case 'skills:save': {
+        await this.handleSaveSkill(message.input);
+        return;
+      }
+      case 'skills:delete': {
+        await this.handleDeleteSkill(message.id);
+        return;
+      }
+      case 'skills:toggleActive': {
+        await this.skillManager.toggleActive(message.id, message.active);
+        return;
+      }
+      case 'skills:openFile': {
+        const skill = (await this.skillManager.listSkills()).find((s) => s.id === message.id);
+        if (skill) {
+          const doc = await vscode.workspace.openTextDocument(skill.filePath);
+          await vscode.window.showTextDocument(doc);
+        }
+        return;
+      }
+      case 'github:load': {
+        await this.pushGitHubSnapshot();
+        return;
+      }
+      case 'github:generate': {
+        await this.handleGitHubGenerate(message.input);
+        return;
+      }
+      case 'github:import': {
+        await this.handleGitHubImport(message.input);
+        return;
+      }
+      case 'github:update': {
+        await this.handleGitHubUpdate(message.input);
+        return;
+      }
+      case 'github:delete': {
+        await this.handleGitHubDelete(message.id);
+        return;
+      }
+      case 'github:rotate': {
+        await this.handleGitHubRotate(message.id);
+        return;
+      }
+      case 'github:test': {
+        await this.handleGitHubTest(message.id);
+        return;
+      }
+      case 'github:copyPublicKey': {
+        const profile = this.githubManager.get(message.id);
+        if (profile?.publicKey) {
+          await vscode.env.clipboard.writeText(profile.publicKey);
+          await this.postMessage({
+            type: 'github:notice',
+            level: 'success',
+            message: `Public key "${profile.label}" disalin ke clipboard.`,
+          });
+        }
+        return;
+      }
+      case 'github:applyToWorkspace': {
+        await this.handleGitHubApplyToWorkspace(message.id);
+        return;
+      }
+      case 'github:scanSshDir': {
+        const keys = await this.githubManager.scanSshDirectory();
+        await this.postMessage({ type: 'github:discoveredKeys', keys });
+        return;
+      }
+      case 'github:browsePrivateKey': {
+        const picked = await vscode.window.showOpenDialog({
+          canSelectFiles: true,
+          canSelectFolders: false,
+          canSelectMany: false,
+          defaultUri: vscode.Uri.file(this.githubManager.sshDir),
+          title: 'Pilih file private key Deploy Key SSH',
+        });
+        if (picked?.[0]) {
+          await this.postMessage({
+            type: 'github:selectedKeyPath',
+            path: picked[0].fsPath,
+          });
+        }
+        return;
+      }
+      case 'github:gitAction': {
+        await this.handleGitHubGitAction(message.id, message.action);
+        return;
+      }
+      case 'github:openDeployKeysPage': {
+        const url = getDeployKeysSettingsUrl(message.repoUrl);
+        if (url) {
+          await vscode.env.openExternal(vscode.Uri.parse(url));
+        }
+        return;
+      }
     }
+  }
+
+  private async handleGitHubGenerate(input: GenerateDeployKeyInput): Promise<void> {
+    await this.postMessage({ type: 'github:busy', id: null, action: 'generate' });
+    try {
+      const profile = await this.githubManager.generate(input);
+      if (profile.publicKey) {
+        await vscode.env.clipboard.writeText(profile.publicKey);
+      }
+      await this.postMessage({
+        type: 'github:notice',
+        level: 'success',
+        message: `Deploy key "${profile.label}" berhasil dibuat di ~/.ssh/ dan public key disalin ke clipboard.`,
+      });
+    } catch (err) {
+      await this.postMessage({
+        type: 'github:notice',
+        level: 'error',
+        message: err instanceof Error ? err.message : 'Gagal membuat deploy key.',
+      });
+    } finally {
+      await this.postMessage({ type: 'github:busy', id: null, action: null });
+    }
+  }
+
+  private async handleGitHubImport(input: ImportDeployKeyInput): Promise<void> {
+    try {
+      const profile = await this.githubManager.importExisting(input);
+      await this.postMessage({
+        type: 'github:notice',
+        level: 'success',
+        message: `Deploy key "${profile.label}" berhasil diimpor (${profile.fingerprint}).`,
+      });
+    } catch (err) {
+      await this.postMessage({
+        type: 'github:notice',
+        level: 'error',
+        message: err instanceof Error ? err.message : 'Gagal mengimpor deploy key.',
+      });
+    }
+  }
+
+  private async handleGitHubUpdate(input: UpdateDeployKeyInput): Promise<void> {
+    try {
+      const profile = await this.githubManager.update(input);
+      await this.postMessage({
+        type: 'github:notice',
+        level: 'success',
+        message: `Mapping "${profile.label}" berhasil diperbarui.`,
+      });
+    } catch (err) {
+      await this.postMessage({
+        type: 'github:notice',
+        level: 'error',
+        message: err instanceof Error ? err.message : 'Gagal memperbarui koneksi.',
+      });
+    }
+  }
+
+  private async handleGitHubDelete(id: string): Promise<void> {
+    const profile = this.githubManager.get(id);
+    if (!profile) {
+      return;
+    }
+    const choices = profile.managedByAutoxai
+      ? ['Hapus Mapping Saja', 'Hapus Mapping & File Kunci']
+      : ['Putuskan Mapping'];
+    const picked = await vscode.window.showWarningMessage(
+      `Putuskan koneksi Deploy Key "${profile.label}"?`,
+      { modal: true },
+      ...choices,
+    );
+    if (!picked) {
+      return;
+    }
+    const removeFiles = picked === 'Hapus Mapping & File Kunci';
+    await this.githubManager.delete(id, removeFiles);
+    await this.postMessage({
+      type: 'github:notice',
+      level: 'info',
+      message: removeFiles
+        ? `Koneksi & file kunci "${profile.label}" telah dihapus.`
+        : `Mapping "${profile.label}" telah diputuskan (file kunci tetap di ~/.ssh/).`,
+    });
+  }
+
+  private async handleGitHubRotate(id: string): Promise<void> {
+    const profile = this.githubManager.get(id);
+    if (!profile) {
+      return;
+    }
+    const confirm = await vscode.window.showWarningMessage(
+      `Rotasi Deploy Key "${profile.label}"? Pasangan kunci ed25519 baru akan dibuat. Kamu perlu mengganti public key di GitHub lalu uji koneksi.`,
+      { modal: true },
+      'Rotasi',
+    );
+    if (confirm !== 'Rotasi') {
+      return;
+    }
+    await this.postMessage({ type: 'github:busy', id, action: 'rotate' });
+    try {
+      const { profile: updated } = await this.githubManager.rotate(id);
+      if (updated.publicKey) {
+        await vscode.env.clipboard.writeText(updated.publicKey);
+      }
+      await this.postMessage({
+        type: 'github:notice',
+        level: 'success',
+        message: `Kunci baru "${updated.label}" dibuat (${updated.fingerprint}) dan public key disalin ke clipboard.`,
+      });
+    } catch (err) {
+      await this.postMessage({
+        type: 'github:notice',
+        level: 'error',
+        message: err instanceof Error ? err.message : 'Gagal merotasi kunci.',
+      });
+    } finally {
+      await this.postMessage({ type: 'github:busy', id: null, action: null });
+    }
+  }
+
+  private async handleGitHubTest(id: string): Promise<void> {
+    await this.postMessage({ type: 'github:busy', id, action: 'test' });
+    try {
+      const result = await this.githubManager.testConnection(id);
+      await this.postMessage({
+        type: 'github:notice',
+        level: result.ok ? 'success' : 'error',
+        message: result.message,
+      });
+    } catch (err) {
+      await this.postMessage({
+        type: 'github:notice',
+        level: 'error',
+        message: err instanceof Error ? err.message : 'Uji koneksi gagal.',
+      });
+    } finally {
+      await this.postMessage({ type: 'github:busy', id: null, action: null });
+    }
+  }
+
+  private async handleGitHubApplyToWorkspace(id: string): Promise<void> {
+    try {
+      await this.githubManager.applyToCurrentWorkspace(id);
+      const report = await this.workspaceScanner.scan();
+      await this.pushScanReport(report);
+      await this.postMessage({
+        type: 'github:notice',
+        level: 'success',
+        message: 'Deploy Key berhasil diterapkan ke repo lokal (core.sshCommand & .autoxai/github.json).',
+      });
+    } catch (err) {
+      await this.postMessage({
+        type: 'github:notice',
+        level: 'error',
+        message: err instanceof Error ? err.message : 'Gagal menerapkan ke workspace.',
+      });
+    }
+  }
+
+  private async handleGitHubGitAction(
+    id: string,
+    action: 'clone' | 'fetch' | 'pull' | 'push',
+  ): Promise<void> {
+    const profile = this.githubManager.get(id);
+    if (!profile) {
+      return;
+    }
+
+    if (action === 'push') {
+      if (profile.accessMode !== 'read-write') {
+        await this.postMessage({
+          type: 'github:notice',
+          level: 'error',
+          message: `Koneksi "${profile.label}" diatur sebagai read-only. Ubah ke read-write (dan centang Allow write access di GitHub) untuk push.`,
+        });
+        return;
+      }
+      const snapshot = await this.githubManager.getSnapshot();
+      const confirm = await vscode.window.showWarningMessage(
+        `Konfirmasi Push ke ${profile.repoUrl}${snapshot.workspaceBranch ? ` (branch: ${snapshot.workspaceBranch})` : ''} menggunakan Deploy Key "${profile.label}"?`,
+        { modal: true },
+        'Push',
+      );
+      if (confirm !== 'Push') {
+        return;
+      }
+    }
+
+    await this.postMessage({ type: 'github:busy', id, action });
+    try {
+      if (action === 'clone') {
+        const picked = await vscode.window.showOpenDialog({
+          canSelectFiles: false,
+          canSelectFolders: true,
+          canSelectMany: false,
+          title: 'Pilih folder tujuan clone repositori',
+        });
+        if (!picked?.[0]) {
+          return;
+        }
+        const dest = await this.githubManager.runGitClone(id, picked[0].fsPath);
+        await this.postMessage({
+          type: 'github:notice',
+          level: 'success',
+          message: `Repo berhasil di-clone ke ${dest}.`,
+        });
+        return;
+      }
+
+      const output =
+        action === 'fetch'
+          ? await this.githubManager.runGitFetch(id)
+          : action === 'pull'
+            ? await this.githubManager.runGitPull(id)
+            : await this.githubManager.runGitPush(id);
+
+      await this.postMessage({
+        type: 'github:notice',
+        level: 'success',
+        message: `${action.toUpperCase()} berhasil: ${output.slice(0, 180)}`,
+      });
+    } catch (err) {
+      await this.postMessage({
+        type: 'github:notice',
+        level: 'error',
+        message: err instanceof Error ? err.message : `Operasi git ${action} gagal.`,
+      });
+    } finally {
+      await this.postMessage({ type: 'github:busy', id: null, action: null });
+    }
+  }
+
+  private async handleSummarizeChat(): Promise<void> {
+    const activeSession = this.chatController.store.getActiveSession();
+    if (!activeSession || activeSession.messages.length === 0) {
+      await this.postMessage({
+        type: 'memory:notice',
+        level: 'error',
+        message: 'Belum ada percakapan aktif di tab Chat untuk diringkas.',
+      });
+      return;
+    }
+    try {
+      await this.memoryStore.summarizeSessionToMemory(activeSession, this.failoverManager);
+      await this.postMessage({
+        type: 'memory:notice',
+        level: 'success',
+        message: 'Percakapan berhasil diringkas ke memory.md.',
+      });
+    } catch (err) {
+      await this.postMessage({
+        type: 'memory:notice',
+        level: 'error',
+        message: err instanceof Error ? err.message : 'Gagal meringkas percakapan.',
+      });
+    }
+  }
+
+  private async handleOpenWorkspaceFile(file: 'memory' | 'activeTask' | 'github'): Promise<void> {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder) {
+      await this.postMessage({
+        type: 'memory:notice',
+        level: 'error',
+        message: 'Buka folder workspace terlebih dahulu untuk membuka file .autoxai/.',
+      });
+      return;
+    }
+    const paths = getAutoxaiPaths(folder.uri.fsPath);
+    const targetPath =
+      file === 'memory'
+        ? paths.memoryFile
+        : file === 'activeTask'
+          ? paths.activeTaskFile
+          : paths.githubFile;
+    try {
+      const doc = await vscode.workspace.openTextDocument(targetPath);
+      await vscode.window.showTextDocument(doc);
+    } catch {
+      await this.postMessage({
+        type: 'memory:notice',
+        level: 'error',
+        message: 'File belum ditemukan. Coba klik Rescan terlebih dahulu.',
+      });
+    }
+  }
+
+  private async handleSaveSkill(input: SkillInput): Promise<void> {
+    try {
+      const saved = await this.skillManager.saveSkill(input);
+      const report = await this.workspaceScanner.scan();
+      await this.pushScanReport(report);
+      await this.postMessage({
+        type: 'skills:notice',
+        level: 'success',
+        message: `Skill "${saved.name}" berhasil disimpan.`,
+      });
+    } catch (err) {
+      await this.postMessage({
+        type: 'skills:notice',
+        level: 'error',
+        message: err instanceof Error ? err.message : 'Gagal menyimpan skill.',
+      });
+    }
+  }
+
+  private async handleDeleteSkill(id: string): Promise<void> {
+    const target = (await this.skillManager.listSkills()).find((s) => s.id === id);
+    if (!target) {
+      return;
+    }
+    const confirm = await vscode.window.showWarningMessage(
+      `Hapus skill "${target.name}" (${target.scope})?`,
+      { modal: true },
+      'Hapus',
+    );
+    if (confirm !== 'Hapus') {
+      return;
+    }
+    await this.skillManager.deleteSkill(id);
+    const report = await this.workspaceScanner.scan();
+    await this.pushScanReport(report);
+    await this.postMessage({
+      type: 'skills:notice',
+      level: 'info',
+      message: `Skill "${target.name}" telah dihapus.`,
+    });
   }
 
   private async handleSaveProvider(input: ProviderInput): Promise<void> {

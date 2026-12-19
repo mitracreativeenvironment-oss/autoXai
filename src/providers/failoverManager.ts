@@ -4,11 +4,13 @@ import type { ApiConfigManager } from '../config/apiConfigManager';
 import type {
   FailoverEvent,
   ProviderCooldownInfo,
+  ProviderFailoverStats,
   ProviderProfile,
 } from '../shared/providers';
 import { classifyUnknownError } from './errors';
 
 const MAX_FAILOVER_EVENTS = 30;
+const STATS_STORAGE_KEY = 'autoxai.failover.stats.v1';
 
 export class ModelFailoverManager implements vscode.Disposable {
   private readonly cooldowns = new Map<string, ProviderCooldownInfo>();
@@ -17,7 +19,10 @@ export class ModelFailoverManager implements vscode.Disposable {
   private readonly changeEmitter = new vscode.EventEmitter<void>();
   public readonly onDidChange = this.changeEmitter.event;
 
-  constructor(private readonly configManager: ApiConfigManager) {}
+  constructor(
+    private readonly configManager: ApiConfigManager,
+    private readonly globalState?: vscode.Memento,
+  ) {}
 
   public isFallbackActive(): boolean {
     this.pruneExpiredCooldowns();
@@ -31,6 +36,19 @@ export class ModelFailoverManager implements vscode.Disposable {
 
   public getEvents(): FailoverEvent[] {
     return [...this.events];
+  }
+
+  public getStats(): ProviderFailoverStats[] {
+    const raw = this.globalState?.get<Record<string, ProviderFailoverStats>>(STATS_STORAGE_KEY, {});
+    const map = raw && typeof raw === 'object' ? raw : {};
+    return Object.values(map).sort(
+      (a, b) => b.successCount + b.failureCount - (a.successCount + a.failureCount),
+    );
+  }
+
+  public async resetStats(): Promise<void> {
+    await this.globalState?.update(STATS_STORAGE_KEY, {});
+    this.changeEmitter.fire();
   }
 
   public clearCooldowns(): void {
@@ -119,11 +137,19 @@ export class ModelFailoverManager implements vscode.Disposable {
       const apiKey = await this.configManager.getApiKey(candidate.id);
       const switched = i > 0;
       const switchedFrom = switched ? primary.label : undefined;
+      const startedAt = Date.now();
 
       try {
         const result = await operation(candidate, apiKey, { switched, switchedFrom });
+        const latencyMs = Date.now() - startedAt;
         this.cooldowns.delete(candidate.id);
         this.fallbackActive = switched;
+        await this.recordStat(candidate, {
+          success: true,
+          latencyMs,
+          failoverIn: switched,
+        });
+
         if (switched) {
           await this.configManager.setActive(candidate.id);
           void vscode.window.showInformationMessage(
@@ -140,6 +166,11 @@ export class ModelFailoverManager implements vscode.Disposable {
         lastError = classified;
 
         const next = candidates[i + 1];
+        await this.recordStat(candidate, {
+          success: false,
+          failoverOut: Boolean(classified.retryable && autoFailover && next),
+        });
+
         if (classified.retryable) {
           this.markFailure(
             candidate,
@@ -173,6 +204,53 @@ export class ModelFailoverManager implements vscode.Disposable {
     }
 
     throw lastError ?? new Error('Semua provider AI gagal dihubungi.');
+  }
+
+  private async recordStat(
+    provider: ProviderProfile,
+    outcome: {
+      success: boolean;
+      latencyMs?: number;
+      failoverOut?: boolean;
+      failoverIn?: boolean;
+    },
+  ): Promise<void> {
+    if (!this.globalState) {
+      return;
+    }
+    const existingAll = this.globalState.get<Record<string, ProviderFailoverStats>>(
+      STATS_STORAGE_KEY,
+      {},
+    );
+    const current: ProviderFailoverStats = existingAll[provider.id] ?? {
+      providerId: provider.id,
+      label: provider.label,
+      successCount: 0,
+      failureCount: 0,
+      failoverOutCount: 0,
+      failoverInCount: 0,
+      totalLatencyMs: 0,
+      avgLatencyMs: 0,
+    };
+
+    const successCount = current.successCount + (outcome.success ? 1 : 0);
+    const failureCount = current.failureCount + (outcome.success ? 0 : 1);
+    const totalLatencyMs =
+      current.totalLatencyMs + (outcome.success && outcome.latencyMs ? outcome.latencyMs : 0);
+
+    existingAll[provider.id] = {
+      ...current,
+      label: provider.label,
+      successCount,
+      failureCount,
+      failoverOutCount: current.failoverOutCount + (outcome.failoverOut ? 1 : 0),
+      failoverInCount: current.failoverInCount + (outcome.failoverIn ? 1 : 0),
+      totalLatencyMs,
+      avgLatencyMs: successCount > 0 ? Math.round(totalLatencyMs / successCount) : 0,
+      lastUsedAt: new Date().toISOString(),
+    };
+
+    await this.globalState.update(STATS_STORAGE_KEY, existingAll);
   }
 
   private pushEvent(event: FailoverEvent): void {

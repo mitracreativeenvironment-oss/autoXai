@@ -4,6 +4,7 @@ import {
   type DetectedConfigCandidate,
   type FailoverEvent,
   type ProviderCooldownInfo,
+  type ProviderFailoverStats,
   type ProviderInput,
   type ProviderProfile,
   type ProviderTestResult,
@@ -15,6 +16,7 @@ export interface ProvidersTabProps {
   activeProviderId: string | null;
   cooldowns: ProviderCooldownInfo[];
   failoverEvents: FailoverEvent[];
+  stats: ProviderFailoverStats[];
   detectedCandidates: DetectedConfigCandidate[] | null;
   testingProviderId: string | null;
   testingDraft: boolean;
@@ -32,6 +34,7 @@ export interface ProvidersTabProps {
   onDetect: () => void;
   onImportDetected: (candidateId: string) => void;
   onClearCooldowns: () => void;
+  onResetStats: () => void;
 }
 
 interface FormState {
@@ -141,6 +144,7 @@ export function ProvidersTab({
   activeProviderId,
   cooldowns,
   failoverEvents,
+  stats,
   detectedCandidates,
   testingProviderId,
   testingDraft,
@@ -158,6 +162,7 @@ export function ProvidersTab({
   onDetect,
   onImportDetected,
   onClearCooldowns,
+  onResetStats,
 }: ProvidersTabProps) {
   const [form, setForm] = useState<FormState | null>(null);
   const [showDetected, setShowDetected] = useState(false);
@@ -608,6 +613,32 @@ export function ProvidersTab({
               </article>
             );
           })}
+        </section>
+      )}
+
+      {stats.length > 0 && (
+        <section className="card compact-card">
+          <div className="card-header">
+            <h3 className="section-title no-margin">Statistik Reliabilitas</h3>
+            <button
+              type="button"
+              className="btn btn-small btn-secondary"
+              onClick={onResetStats}
+            >
+              Reset
+            </button>
+          </div>
+          <div className="stats-list">
+            {stats.map((st) => (
+              <div key={st.providerId} className="stats-row">
+                <strong className="ellipsis">{st.label}</strong>
+                <span className="muted-text">
+                  ✓{st.successCount} · ✕{st.failureCount} · ⇄{st.failoverOutCount}
+                  {st.avgLatencyMs > 0 ? ` · ${st.avgLatencyMs}ms` : ''}
+                </span>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 

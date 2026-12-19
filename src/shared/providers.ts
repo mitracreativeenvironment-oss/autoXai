@@ -83,6 +83,18 @@ export interface ProviderCooldownInfo {
   statusCode?: number;
 }
 
+export interface ProviderFailoverStats {
+  providerId: string;
+  label: string;
+  successCount: number;
+  failureCount: number;
+  failoverOutCount: number;
+  failoverInCount: number;
+  totalLatencyMs: number;
+  avgLatencyMs: number;
+  lastUsedAt?: string;
+}
+
 export const PROVIDER_PRESETS: ProviderPreset[] = [
   {
     id: 'xai-grok',

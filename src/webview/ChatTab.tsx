@@ -5,9 +5,13 @@ import { MarkdownContent } from './MarkdownContent';
 export interface ChatTabProps {
   snapshot: ChatSnapshotPayload;
   editorContext: EditorSelectionContext | null;
+  fileSuggestions: string[];
   hasProvider: boolean;
   activeProviderLabel: string | null;
   activeModel: string | null;
+  memoryActive: boolean;
+  activeSkills: Array<{ id: string; name: string }>;
+  suggestedSkills: Array<{ id: string; name: string }>;
   notice: { level: 'info' | 'success' | 'error'; message: string } | null;
   onDismissNotice: () => void;
   onNewSession: () => void;
@@ -15,18 +19,27 @@ export interface ChatTabProps {
   onDeleteSession: (sessionId: string) => void;
   onSend: (content: string, includeSelection: boolean) => void;
   onStop: () => void;
+  onSearchFiles: (query: string) => void;
+  onClearFileSuggestions: () => void;
   onCopyCode: (code: string) => void;
   onInsertCode: (code: string) => void;
   onReplaceCode: (code: string) => void;
   onOpenProviders: () => void;
+  onToggleSkill: (id: string, active: boolean) => void;
 }
+
+const QUICK_ACTION_CHIPS = ['/explain', '/refactor', '/fix', '/test', '/doc'];
 
 export function ChatTab({
   snapshot,
   editorContext,
+  fileSuggestions,
   hasProvider,
   activeProviderLabel,
   activeModel,
+  memoryActive,
+  activeSkills,
+  suggestedSkills,
   notice,
   onDismissNotice,
   onNewSession,
@@ -34,10 +47,13 @@ export function ChatTab({
   onDeleteSession,
   onSend,
   onStop,
+  onSearchFiles,
+  onClearFileSuggestions,
   onCopyCode,
   onInsertCode,
   onReplaceCode,
   onOpenProviders,
+  onToggleSkill,
 }: ChatTabProps) {
   const [draft, setDraft] = useState('');
   const [includeSelection, setIncludeSelection] = useState(true);
@@ -54,8 +70,32 @@ export function ChatTab({
     if (!trimmed || snapshot.isGenerating) {
       return;
     }
-    onSend(trimmed, Boolean(includeSelection && editorContext?.hasSelection));
+    const attachEditor = Boolean(includeSelection && !editorContext?.isSensitive);
+    onSend(trimmed, attachEditor);
+    onClearFileSuggestions();
     setDraft('');
+  };
+
+  const handleDraftChange = (value: string) => {
+    setDraft(value);
+    const atMatch = value.match(/(?:^|\s)@([A-Za-z0-9_./\\-]*)$/);
+    if (atMatch) {
+      onSearchFiles(atMatch[1]);
+    } else if (fileSuggestions.length > 0) {
+      onClearFileSuggestions();
+    }
+  };
+
+  const handlePickFile = (relPath: string) => {
+    setDraft((prev) => prev.replace(/(^|\s)@[A-Za-z0-9_./\\-]*$/, `$1@${relPath} `));
+    onClearFileSuggestions();
+  };
+
+  const handleQuickAction = (cmd: string) => {
+    if (snapshot.isGenerating || !hasProvider) {
+      return;
+    }
+    onSend(cmd, Boolean(includeSelection && !editorContext?.isSensitive));
   };
 
   return (
@@ -184,7 +224,53 @@ export function ChatTab({
       </div>
 
       <div className="chat-composer">
-        {editorContext?.hasSelection && (
+        <div className="context-chip-row">
+          <span className={`badge ${memoryActive ? 'badge-active' : 'badge-muted'}`}>
+            {memoryActive ? 'Memory: Aktif' : 'Memory: Jeda'}
+          </span>
+          {activeSkills.map((skill) => (
+            <button
+              key={skill.id}
+              type="button"
+              className="skill-chip"
+              title="Klik untuk menonaktifkan skill"
+              onClick={() => onToggleSkill(skill.id, false)}
+            >
+              {skill.name} ×
+            </button>
+          ))}
+          {suggestedSkills.map((skill) => (
+            <button
+              key={skill.id}
+              type="button"
+              className="skill-chip suggested"
+              title="Klik untuk mengaktifkan skill yang disarankan"
+              onClick={() => onToggleSkill(skill.id, true)}
+            >
+              + {skill.name}
+            </button>
+          ))}
+        </div>
+
+        <div className="context-chip-row">
+          {QUICK_ACTION_CHIPS.map((cmd) => (
+            <button
+              key={cmd}
+              type="button"
+              className="skill-chip quick-chip"
+              disabled={!hasProvider || snapshot.isGenerating}
+              onClick={() => handleQuickAction(cmd)}
+            >
+              {cmd}
+            </button>
+          ))}
+        </div>
+
+        {editorContext?.isSensitive ? (
+          <span className="muted-text ellipsis">
+            🔒 File sensitif ({editorContext.fileName}) tidak dilampirkan otomatis
+          </span>
+        ) : editorContext?.hasSelection ? (
           <label className="context-chip">
             <input
               type="checkbox"
@@ -195,14 +281,29 @@ export function ChatTab({
               Lampirkan seleksi: {editorContext.fileName}
             </span>
           </label>
+        ) : null}
+
+        {fileSuggestions.length > 0 && (
+          <div className="file-suggestions">
+            {fileSuggestions.map((file) => (
+              <button
+                key={file}
+                type="button"
+                className="file-suggestion-item"
+                onClick={() => handlePickFile(file)}
+              >
+                @{file}
+              </button>
+            ))}
+          </div>
         )}
 
         <textarea
           className="composer-input"
           rows={3}
-          placeholder="Tulis pertanyaan atau tugas... (Enter kirim, Shift+Enter baris baru)"
+          placeholder="Tanya sesuatu, ketik @file, /skill, atau /explain... (Enter kirim)"
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => handleDraftChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();

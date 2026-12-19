@@ -4,7 +4,7 @@ Dokumen perencanaan, arsitektur, roadmap, dan keputusan teknis untuk pengembanga
 
 > Untuk ringkasan proyek dan panduan penggunaan, lihat [README.md](../README.md).
 >
-> **Status:** Fase 1–3 selesai (`Ready for Phase 4` / Milestone `v0.1.0`) — CRUD Provider AI, Test Koneksi, Failover, & AI Chat MVP sudah ter-build.
+> **Status:** Rilis **`v1.0.0`** selesai (Fase 1–7 rampung, audit keamanan & 13 unit test lulus, tag `v1.0.0`).
 
 ---
 
@@ -206,35 +206,34 @@ autoXai/
 - [x] Penyimpanan riwayat percakapan lokal per-workspace & tombol *New Chat* / pindah / hapus sesi
 
 ### Fase 4 — Smart Memory, Internal Scan & Skill AI
-- [ ] Implementasi `WorkspaceScanner` untuk memindai folder pekerjaan saat ini (cek memory, skill, & koneksi GitHub)
-- [ ] Auto-init folder khusus `.autoxai/` (`memory/`, `skills/`, `github.json`) secara otomatis bila belum ada & masukkan `.autoxai/memory/` ke `.gitignore` secara default
-- [ ] Implementasi `TaskMemoryStore` (memori aktif, auto-update saat ganti tugas/proyek, isolasi per-proyek)
-- [ ] Ringkasan otomatis percakapan panjang & injeksi konteks memori saat lanjut sesi / pindah model
-- [ ] UI manajemen memori (lihat, edit, pin, rescan, pause, reset)
-- [ ] Implementasi `SkillManager` berbasis file Markdown (skill global & `.autoxai/skills/`)
-- [ ] UI pemilihan skill, perintah `/skill <nama>`, dan wizard buat/edit skill
-- [ ] *(Lanjutan)* Saran skill otomatis berdasarkan konteks file atau prompt
+- [x] Implementasi `WorkspaceScanner` untuk memindai folder pekerjaan saat ini (cek memory, skill, & koneksi GitHub)
+- [x] Auto-init folder khusus `.autoxai/` (`memory/`, `skills/`, `github.json`) secara otomatis bila belum ada & masukkan `.autoxai/memory/` ke `.gitignore` secara default
+- [x] Implementasi `TaskMemoryStore` (memori aktif, auto-update saat ganti tugas/proyek, isolasi per-proyek, sanitasi rahasia)
+- [x] Ringkasan otomatis percakapan panjang (**Ringkas Chat → Memori**) & injeksi konteks memori saat lanjut sesi / pindah model
+- [x] UI manajemen memori (lihat, edit, pin, rescan, pause, reset, buka file di editor)
+- [x] Implementasi `SkillManager` berbasis file Markdown (`SKILL.md` / `*.md`, skill global & `.autoxai/skills/`)
+- [x] UI pemilihan skill (multi-skill), perintah `/skill <nama>` di chat, dan wizard buat/edit skill
+- [x] Saran skill otomatis berdasarkan konteks bahasa file aktif
 
 ### Fase 5 — Koneksi GitHub (Deploy Key Only)
-- [ ] Implementasi `GitHubDeployKeyManager` (generate `ed25519`, impor kunci, hapus, rotasi)
-- [ ] Panel / perintah kelola Deploy Key per-repositori (fingerprint, status, salin public key, ubah mapping)
-- [ ] Uji koneksi otomatis (`git ls-remote` / verifikasi host key SSH)
-- [ ] Isolasi SSH via `GIT_SSH_COMMAND` / `core.sshCommand` tanpa mengubah config global
-- [ ] Operasi Git dasar berbasis Deploy Key (`clone`/`fetch`/`pull` & `push` dengan konfirmasi wajib)
+- [x] Implementasi `GitHubDeployKeyManager` (generate `ed25519` di `~/.ssh/autoxai_*`, impor kunci, pindai `~/.ssh/`, hapus, rotasi, passphrase opsional di `SecretStorage`)
+- [x] Panel / perintah kelola Deploy Key per-repositori (fingerprint, status, salin public key, buka GitHub Deploy Keys, ubah mapping, terapkan ke repo)
+- [x] Uji koneksi otomatis (`git ls-remote` dengan verifikasi host key SSH ketat)
+- [x] Isolasi SSH via `GIT_SSH_COMMAND` / `core.sshCommand` tanpa mengubah config global
+- [x] Operasi Git dasar berbasis Deploy Key (`clone`/`fetch`/`pull` & `push` dengan konfirmasi modal wajib)
 
 ### Fase 6 — Produktivitas Kerja Lanjutan
-- [ ] Lampirkan konteks seleksi kode / file aktif secara otomatis
-- [ ] Tambah Quick Actions (`/explain`, `/refactor`, `/fix`, `/test`) & context menu editor
-- [ ] Dukungan `@file` dari workspace
-- [ ] Statistik ringan & riwayat kejadian failover untuk optimasi urutan model
+- [x] Lampirkan konteks seleksi kode / file aktif secara otomatis (dengan pemblokiran otomatis file sensitif seperti `.env` / private key)
+- [x] Tambah Quick Actions (`/explain`, `/refactor`, `/fix`, `/test`, `/doc`) & submenu klik kanan editor (`autoXai`)
+- [x] Dukungan `@file` dari workspace (autocomplete, batas ukuran, sanitasi rahasia, blokir traversal & file sensitif)
+- [x] Statistik ringan & riwayat kejadian failover untuk optimasi urutan model (dengan tombol *Reset*)
 
 ### Fase 7 — Pengujian, Keamanan & Rilis
-- [ ] Audit keamanan (CSP Webview, sanitasi Markdown/HTML, filter rahasia di memori, izin file private key)
-- [ ] Uji skenario kegagalan & failover lintas provider (cloud & lokal)
-- [ ] Uji alur Deploy Key GitHub (generate, salin, uji koneksi, rotasi, hapus) di Windows/macOS/Linux
-- [ ] Uji retensi memori lintas sesi dan kompatibilitas format skill
-- [ ] Packaging menjadi file `.vsix` (pemakaian pribadi/internal) beserta panduan instal & uninstall mandiri (`Install from VSIX` / `code --install-extension` & `code --uninstall-extension`)
-- [ ] Pembuatan Git tag (`vX.Y.Z`), catatan rilis di `CHANGELOG.md`, dan publikasi Release berisi lampiran file `.vsix`
+- [x] Audit keamanan (CSP Webview nonce ketat, Markdown pure React tanpa `dangerouslySetInnerHTML`, filter rahasia di memori, izin `0o600` POSIX private key, verifikasi host key SSH ketat, `execFile` tanpa shell injection)
+- [x] Automated unit test (`npm test`, 13/13 lulus: sanitasi memori, Quick Actions, klasifikasi error HTTP & cooldown, URL GitHub SSH, file sensitif)
+- [ ] Uji manual menyeluruh lintas OS (Windows/macOS/Linux) untuk failover & Deploy Key GitHub *(Windows lokal siap diuji via `F5` / `.vsix`)*
+- [x] Packaging menjadi file `autoxai-1.0.0.vsix` (pemakaian pribadi/internal) beserta panduan instal & uninstall mandiri (`Install from VSIX` / `code --install-extension` & `code --uninstall-extension`)
+- [x] Pembuatan Git tag (`v1.0.0`) dan catatan rilis di `CHANGELOG.md` *(lampiran `.vsix` siap diunggah ke GitHub Releases)*
 
 ---
 
@@ -319,6 +318,13 @@ autoXai/
 - **Langkah berikutnya**: uji manual CRUD & Test Koneksi lewat `F5` (opsional), lalu mulai **Fase 3 — AI Chat (MVP) dengan streaming response & integrasi failover**.
 - **Fase 3 selesai**: streaming `SSE`/`NDJSON` pada ke-4 adapter native, `ChatStore` (riwayat per-workspace), `ChatController` terintegrasi `ModelFailoverManager` (+ `reset` chunk parsial saat failover & dukungan cancel), `editorContext` (*Copy*, *Insert*, *Replace* dengan konfirmasi modal + lampirkan seleksi aktif), `MarkdownContent.tsx` aman (tanpa `dangerouslySetInnerHTML`), dan `ChatTab.tsx`. `npm run verify` lulus tanpa error/warning (`dist/extension.js` `43.9 KB`, `dist/webview.css` `11.0 KB`, `dist/webview.js` `251.2 KB`).
 - **Langkah berikutnya**: lanjut **Fase 4 — Smart Memory, Internal Scan (`.autoxai/`), dan Skill AI (Markdown)**.
+- **Fase 4 selesai**: `WorkspaceScanner` (scan + auto-init `.autoxai/` + auto `.gitignore`), `privacy.ts` (sanitasi rahasia), `TaskMemoryStore` (memori aktif per-proyek, auto-update dari chat, pinned notes, pause/resume, reset, **Ringkas Chat → Memori**), `SkillManager` (Markdown + YAML frontmatter global & proyek, multi-skill, `/skill <nama>`, saran otomatis), tab Webview **Memory** & **Skills**, serta chip konteks memori/skill di tab **Chat**. `npm run verify` lulus tanpa error/warning (`dist/extension.js` `64.8 KB`, `dist/webview.css` `12.1 KB`, `dist/webview.js` `262.3 KB`).
+- **Langkah berikutnya**: lanjut **Fase 5 — Koneksi GitHub (Deploy Key Only di `~/.ssh/autoxai_*` + `read/write` dengan konfirmasi wajib)**.
+- **Fase 5 selesai**: `GitHubDeployKeyManager` (`execFile` aman, generate/import/scan/rotate/delete/test `~/.ssh/autoxai_*`, passphrase di `SecretStorage`, `core.sshCommand` lokal + sinkronisasi metadata aman `.autoxai/github.json`, `clone`/`fetch`/`pull` + `push` dengan konfirmasi modal wajib), dan tab Webview **GitHub** (`GitHubTab.tsx`). `npm run verify` lulus tanpa error/warning (`dist/extension.js` `81.1 KB`, `dist/webview.css` `12.1 KB`, `dist/webview.js` `270.0 KB`).
+- **Langkah berikutnya**: lanjut **Fase 6 — Produktivitas Kerja Lanjutan (konteks file otomatis, Quick Actions `/explain`/`/refactor`/`/fix`/`/test`, `@file`, dan statistik failover)**.
+- **Fase 6 selesai**: `quickActions.ts` (`/explain`, `/refactor`, `/fix`, `/test`, `/doc` + submenu klik kanan editor `autoXai`), `fileMentions.ts` (`@file` autocomplete, blokir traversal & file sensitif, batas ukuran, sanitasi), perlindungan file sensitif pada konteks editor otomatis, serta statistik reliabilitas & latensi di `ModelFailoverManager` dan `ProvidersTab.tsx`. `npm run verify` lulus tanpa error/warning (`dist/extension.js` `87.6 KB`, `dist/webview.css` `12.9 KB`, `dist/webview.js` `272.0 KB`).
+- **Langkah berikutnya**: lanjut **Fase 7 — Pengujian, Audit Keamanan, Packaging `.vsix`, Tag & Release**.
+- **Fase 7 & rilis `v1.0.0` selesai**: 13/13 unit test otomatis lulus (`node:test` + `esbuild`, sekaligus memperbaiki bug `startsWith('node_modules/')` pada `isSensitiveFilePath`), audit keamanan kode sumber bersih, `package.json` naik ke `1.0.0`, `CHANGELOG.md` & `README.md` diperbarui, `.vscodeignore` mengecualikan `tests/` & `.autoxai/`, serta tag `v1.0.0` + paket `autoxai-1.0.0.vsix` dibuat.
 
 ---
 

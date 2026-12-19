@@ -1,9 +1,13 @@
 import * as vscode from 'vscode';
-import { ApiConfigManager } from './config/apiConfigManager';
 import { ChatController } from './chat/chatController';
 import { ChatStore } from './chat/chatStore';
 import { registerCommands } from './commands';
+import { ApiConfigManager } from './config/apiConfigManager';
+import { GitHubDeployKeyManager } from './github/deployKeyManager';
+import { TaskMemoryStore } from './memory/taskMemoryStore';
 import { ModelFailoverManager } from './providers/failoverManager';
+import { WorkspaceScanner } from './scanner/workspaceScanner';
+import { SkillManager } from './skills/skillManager';
 import { MainViewProvider } from './ui/mainViewProvider';
 import { AutoXaiStatusBar } from './ui/statusBar';
 
@@ -25,35 +29,80 @@ function syncStatusBar(
 
 export function activate(context: vscode.ExtensionContext): void {
   const configManager = new ApiConfigManager(context);
-  const failoverManager = new ModelFailoverManager(configManager);
+  const failoverManager = new ModelFailoverManager(configManager, context.globalState);
+  const workspaceScanner = new WorkspaceScanner();
+  const memoryStore = new TaskMemoryStore(context);
+  const skillManager = new SkillManager(context);
+  const githubManager = new GitHubDeployKeyManager(context);
   const chatStore = new ChatStore(context);
-  const chatController = new ChatController(chatStore, failoverManager);
+  const chatController = new ChatController(
+    chatStore,
+    failoverManager,
+    memoryStore,
+    skillManager,
+  );
   const statusBar = new AutoXaiStatusBar();
   const mainViewProvider = new MainViewProvider(
     context,
     configManager,
     failoverManager,
     chatController,
+    workspaceScanner,
+    memoryStore,
+    skillManager,
+    githubManager,
   );
 
   const refreshAll = () => {
     syncStatusBar(statusBar, configManager, failoverManager);
     void mainViewProvider.pushStatus();
     void mainViewProvider.pushProvidersSnapshot();
+    void mainViewProvider.pushMemorySnapshot();
+    void mainViewProvider.pushSkillsSnapshot();
   };
 
   syncStatusBar(statusBar, configManager, failoverManager);
 
+  const runInitialScan = async () => {
+    const report = await workspaceScanner.scan();
+    await mainViewProvider.pushScanReport(report);
+    await mainViewProvider.pushMemorySnapshot();
+    await mainViewProvider.pushSkillsSnapshot();
+  };
+
+  void runInitialScan();
+
   context.subscriptions.push(
     configManager,
     failoverManager,
+    memoryStore,
+    skillManager,
+    githubManager,
     statusBar,
     configManager.onDidChange(refreshAll),
     failoverManager.onDidChange(refreshAll),
+    memoryStore.onDidChange(() => {
+      void mainViewProvider.pushMemorySnapshot();
+    }),
+    skillManager.onDidChange(() => {
+      void mainViewProvider.pushSkillsSnapshot();
+    }),
+    githubManager.onDidChange(() => {
+      void mainViewProvider.pushGitHubSnapshot();
+    }),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      void runInitialScan();
+    }),
     vscode.window.registerWebviewViewProvider(MainViewProvider.viewType, mainViewProvider),
   );
 
-  registerCommands(context, mainViewProvider, configManager, failoverManager);
+  registerCommands(
+    context,
+    mainViewProvider,
+    configManager,
+    failoverManager,
+    workspaceScanner,
+  );
 }
 
 export function deactivate(): void {
