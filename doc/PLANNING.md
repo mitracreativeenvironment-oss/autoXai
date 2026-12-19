@@ -271,6 +271,73 @@ autoXai/
 | `v0.3.0` | Koneksi GitHub Deploy Key Only (`~/.ssh/autoxai_*` + `read/write` konfirmasi) (Fase 5) |
 | `v0.4.0` | Produktivitas kerja lanjutan: konteks otomatis, quick actions, `@file`, statistik failover (Fase 6) |
 | `v1.0.0` | Rilis stabil setelah audit keamanan & pengujian lintas OS (Fase 7) |
+| `v1.1.0` | Jawaban default bersih + **Backup & Restore Terenkripsi (`.axbk`)** |
+| `v1.2.0` | **240 Skill Dasar Bawaan** (`assets/default-skills/`) + pencarian/filter/pagination di tab `Skills` |
+| `v1.3.0` | **Multimodal Gambar/Screenshot** + **Capability Tags & Smart Conditional Routing** |
+| `v1.4.0` | **Multi-Agent Orchestrator Mode** (1 orkestrator + worker spesialis paralel/berurutan) |
+| `v1.5.0` | **Dukungan Video Kondisional** (Gemini native video + fallback potongan frame gambar) |
+
+---
+
+## 🚀 Roadmap Lanjutan — Multi-Model, Multimodal & Multi-Agent Kondisional
+
+> Pembagian kerja detail **11 peran** (**Arsitek & Skema Data**, **Riset & Referensi**, **Tampilan/UI-UX**, **Animasi & Motion**, **Frontend**, **Backend**, **API Koneksi**, **Security**, **Error/Bug & QA**, **Tester**, dan **DevOps/Rilis**) + **4 aturan koordinasi antar agent** (lintas **Web**, **Android/Mobile**, & **Desktop**) tersimpan di [PEMBAGIAN_TUGAS.md](./PEMBAGIAN_TUGAS.md).
+
+Tujuan pengembangan berikutnya adalah membuat seluruh model aktif yang terdaftar di `autoXai` bekerja **sesuai kemampuannya secara kondisional** — ringan & cepat untuk chat biasa, dan saling berkolaborasi lewat **1 model orkestrator** saat menangani pekerjaan kompleks (teks, kode, gambar/screenshot, hingga video).
+
+### Prinsip Desain Utama
+- **Kondisional (hemat token & tetap cepat):** chat ringan cukup memakai 1 model `text`, tidak otomatis memanggil semua agent.
+- **Berbasis Kemampuan (*Capability-Aware*):** failover & routing hanya memilih model yang memang memiliki kemampuan sesuai input (mis. pesan bergambar tidak dikirim ke model teks-saja seperti `qwen3:8b`).
+- **Transparan & Terkontrol:** pengguna dapat memilih mode (`Single` / `Auto` / `Multi-Agent`) dan mengedit label kemampuan maupun peran tiap provider/model secara manual.
+
+### Tahap A — `v1.3.0`: Multimodal Gambar/Screenshot & Smart Conditional Routing
+- [ ] **Capability Tags & Role per Provider/Model (`src/shared/providers.ts`, `ApiConfigManager`, `ProvidersTab.tsx`)**
+  - Tambah field `capabilities`: `text`, `code`, `vision`, `video`, `reasoning` (default otomatis dari preset/nama model + bisa diedit manual).
+  - Tambah field `role`: `orchestrator` atau `worker` (plus opsi `preferFast`).
+  - Tampilkan badge capability di kartu provider tab `Providers`.
+- [ ] **Input Gambar/Screenshot di Chat (`ChatTab.tsx`, `protocol.ts`, `chat.ts`)**
+  - Paste langsung dari clipboard (`Ctrl+V`, mis. hasil `Win+Shift+S`).
+  - Drag-and-drop file gambar & tombol **📎 Lampirkan Gambar** (`png`, `jpg`, `webp`, `gif`).
+  - Preview thumbnail sebelum kirim + tombol hapus `×` + batas ukuran/kompresi otomatis agar tetap ringan di riwayat chat.
+- [ ] **Dukungan Multimodal di Ke-4 Adapter Native**
+  - `openai-compatible` (xAI/Grok, OpenAI, OpenRouter, BangunWeb Router, dll.) → `content: [{ type: 'text' }, { type: 'image_url' }]`.
+  - `gemini` → `parts: [{ text }, { inlineData: { mimeType, data } }]`.
+  - `anthropic` → `content: [{ type: 'image', source: { type: 'base64', ... } }, { type: 'text' }]`.
+  - `ollama` → field `images: [base64]` di `/api/chat`.
+- [ ] **Smart Conditional Router (`src/providers/modelRouter.ts`)**
+  - Chat umum → model `text` (prioritas cepat/hemat).
+  - Tugas coding (`/fix`, `/refactor`, `/test`, `/doc`, `@file`, blok kode) → model `code`.
+  - Ada lampiran gambar/screenshot → wajib model `vision` (lewati model teks-saja; tampilkan pesan jelas jika belum ada model `vision` aktif).
+  - Terintegrasi dengan `ModelFailoverManager` sehingga saat failover tetap memprioritaskan cadangan **berkemampuan sama**.
+- [ ] **Quick Action `/ui-review`**
+  - Prompt khusus review tampilan UI dari screenshot lintas platform (**Web, Android/Mobile, maupun Aplikasi Komputer/Desktop** — alignment, spacing, kontras, tipografi, responsivitas) + usulan perbaikan sesuai stack proyek.
+- [ ] **Unit Test**
+  - Test routing kondisional (`text`/`code`/`vision`/`video`), filter failover berbasis capability, dan validasi lampiran gambar.
+
+### Tahap B — `v1.4.0`: Multi-Agent Orchestrator Mode
+- [ ] **Mode Eksekusi di Chat (`Single` / `Auto` / `Multi-Agent`)**
+  - `Single`: selalu pakai 1 model aktif seperti sebelumnya.
+  - `Auto`: pakai 1 model terbaik sesuai capability; otomatis menawarkan/menjalankan orkestrator saat tugas terdeteksi kompleks.
+  - `Multi-Agent` (atau perintah `/team <tugas>`): selalu aktifkan tim model terdaftar yang relevan.
+- [ ] **Engine Orkestrator (`src/agents/orchestrator.ts`)**
+  - **Tahap 1 — Planner (Orchestrator):** 1 model berlabel `orchestrator` memecah tugas kompleks menjadi daftar sub-tugas terstruktur (maks. 2–5 sub-tugas) lengkap dengan target capability tiap sub-tugas.
+  - **Tahap 2 — Workers (Saling Membantu):** menjalankan worker aktif yang cocok secara paralel/berurutan (mis. *Worker Vision* analisa screenshot → *Worker Code* tulis perbaikan → *Worker Review* audit bug/keamanan).
+  - **Tahap 3 — Synthesizer (Orchestrator):** menggabungkan seluruh hasil worker menjadi satu jawaban akhir yang rapi, konsisten, dan siap pakai (tetap menjaga aturan jawaban default bersih).
+- [ ] **Transparansi & Kontrol Pengguna di UI (`ChatTab.tsx`)**
+  - Panel lipat `<details>` **"Proses Tim Agent"** agar pengguna bisa meninjau siapa mengerjakan sub-tugas apa tanpa mengganggu jawaban utama.
+  - Batas keamanan & efisiensi: batas jumlah sub-tugas/putaran, timeout per worker, dan tombol **Hentikan** yang membatalkan seluruh worker aktif sekaligus.
+  - Fallback aman: jika hanya ada 1 model aktif, otomatis berjalan dalam mode `Single`.
+- [ ] **Unit Test**
+  - Test parser rencana sub-tugas JSON, penugasan worker berbasis capability, penanganan gagal parsial 1 worker, dan pembatalan paralel.
+
+### Tahap C — `v1.5.0`: Dukungan Video Kondisional
+- [ ] **Input & Validasi Video di Chat**
+  - Lampirkan file video pendek (`mp4`, `webm`, `mov`) dengan batas ukuran & durasi yang aman.
+- [ ] **Native Video Provider (`video` capability)**
+  - Implementasi dukungan analisis video pada adapter **Gemini** (endpoint multimodal native yang mendukung video).
+- [ ] **Fallback Potongan Frame untuk Model `vision`-only** *(opsional bila `ffmpeg` tersedia di OS)*
+  - Ekstrak beberapa keyframe penting menjadi gambar → teruskan ke model `vision` (atau ke **Orchestrator** agar hasil tiap frame dirangkum menjadi analisis menyeluruh).
+  - Jika belum ada model `video` maupun `ffmpeg`, tampilkan panduan jelas tanpa mengirim payload yang gagal.
 
 ---
 
@@ -328,6 +395,7 @@ autoXai/
 - **Rilis `v1.0.1`**: idle timeout streaming di 4 adapter, timeout minimum Ollama `180s`, dukungan `message.thinking` (`qwen3:8b`), fallback JSON non-stream, deteksi error di SSE/NDJSON, dan dropdown pilih model hasil Test Koneksi.
 - **Rilis `v1.1.0`**: jawaban default AI & UI chat dibuat bersih (tidak menyebut VS Code/provider/model kecuali diminta), serta fitur **Backup & Restore Terenkripsi (`.axbk`)** (`AES-256-GCM` + `scrypt` + passphrase wajib) mencakup provider, API key, memory, skill, dan koneksi/key SSH GitHub (17/17 unit test lulus).
 - **Rilis `v1.2.0`**: 240 skill pribadi dibundel sebagai skill dasar bawaan di `assets/default-skills/` (auto-seed sekali per versi saat instalasi pertama tanpa menimpa edit user, tombol `Pulihkan Dasar`), serta kotak pencarian, filter (`Semua`/`Aktif`/`Proyek`/`Global`), dan pagination di `SkillsTab.tsx`.
+- **Perencanaan lanjutan dicatat (`v1.3.0` – `v1.5.0`)**: roadmap terurai untuk **Multimodal Gambar/Screenshot + Capability Tags & Smart Conditional Routing (`v1.3.0`)**, **Multi-Agent Orchestrator Mode (`v1.4.0`)**, dan **Dukungan Video Kondisional (`v1.5.0`)**.
 
 ---
 
