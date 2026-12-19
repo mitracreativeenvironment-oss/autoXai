@@ -116,4 +116,4 @@ Tekan **`F5`** di VS Code pada folder proyek ini untuk membuka *Extension Develo
 
 ## 📝 Lisensi
 
-TBD.
+Free License by MCY — lihat [LICENSE](./LICENSE).

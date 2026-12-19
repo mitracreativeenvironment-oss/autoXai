@@ -330,4 +330,4 @@ autoXai/
 
 ## 📝 Lisensi
 
-TBD (akan ditentukan sebelum rilis).
+Free License by MCY — lihat [LICENSE](../LICENSE).
