@@ -1,5 +1,33 @@
 export type ChatRole = 'user' | 'assistant' | 'system';
 
+export type ExecutionMode = 'single' | 'auto' | 'multi-agent';
+
+export type AgentRoleId =
+  | 'architect'
+  | 'research'
+  | 'ui_ux'
+  | 'motion'
+  | 'frontend'
+  | 'backend'
+  | 'api'
+  | 'security'
+  | 'bug_qa'
+  | 'tester'
+  | 'devops';
+
+export interface AgentStepTrace {
+  id: string;
+  role: AgentRoleId;
+  roleLabel: string;
+  title: string;
+  status: 'pending' | 'running' | 'done' | 'failed';
+  providerLabel?: string;
+  model?: string;
+  output?: string;
+  error?: string;
+  durationMs?: number;
+}
+
 export type AllowedImageMimeType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
 
 export interface ChatImageAttachment {
@@ -15,6 +43,7 @@ export interface ChatMessage {
   role: ChatRole;
   content: string;
   attachments?: ChatImageAttachment[];
+  agentTrace?: AgentStepTrace[];
   createdAt: string;
   providerLabel?: string;
   model?: string;

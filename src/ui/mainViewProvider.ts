@@ -299,8 +299,11 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
               onDone: (payload) => this.postMessage({ type: 'chat:done', ...payload }),
               onNotice: (level, text) =>
                 this.postMessage({ type: 'chat:notice', level, message: text }),
+              onAgentTrace: (sessionId, messageId, trace) =>
+                this.postMessage({ type: 'chat:agentTrace', sessionId, messageId, trace }),
             },
             message.attachments,
+            message.executionMode,
           )
           .catch(async (err) => {
             await this.postMessage({

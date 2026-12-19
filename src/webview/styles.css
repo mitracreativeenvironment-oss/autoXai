@@ -1000,3 +1000,44 @@ body {
   gap: 6px;
   min-width: 0;
 }
+
+.mode-row {
+  padding-bottom: 2px;
+}
+
+.trace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.trace-item {
+  border-left: 2px solid var(--vscode-panel-border);
+  padding-left: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.trace-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.trace-output {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 11px;
+  max-height: 160px;
+  overflow-y: auto;
+  margin-top: 2px;
+}
+
+.trace-error {
+  color: var(--vscode-errorForeground, #f14c4c);
+  font-size: 11px;
+}

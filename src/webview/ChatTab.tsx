@@ -3,6 +3,7 @@ import type {
   ChatImageAttachment,
   ChatSnapshotPayload,
   EditorSelectionContext,
+  ExecutionMode,
 } from '../shared/chat';
 import { fileToImageAttachment } from './imageUtils';
 import { MarkdownContent } from './MarkdownContent';
@@ -27,6 +28,7 @@ export interface ChatTabProps {
     content: string,
     includeSelection: boolean,
     attachments: ChatImageAttachment[],
+    executionMode: ExecutionMode,
   ) => void;
   onStop: () => void;
   onSearchFiles: (query: string) => void;
@@ -38,8 +40,30 @@ export interface ChatTabProps {
   onToggleSkill: (id: string, active: boolean) => void;
 }
 
-const QUICK_ACTION_CHIPS = ['/explain', '/refactor', '/fix', '/test', '/doc', '/ui-review'];
+const QUICK_ACTION_CHIPS = [
+  '/explain',
+  '/refactor',
+  '/fix',
+  '/test',
+  '/doc',
+  '/ui-review',
+  '/research',
+  '/team',
+];
 const MAX_ATTACHMENTS = 4;
+
+const MODE_LABELS: Record<ExecutionMode, string> = {
+  single: 'Single',
+  auto: 'Auto',
+  'multi-agent': 'Multi-Agent',
+};
+
+const TRACE_STATUS_LABELS: Record<'pending' | 'running' | 'done' | 'failed', string> = {
+  pending: 'Menunggu',
+  running: 'Berjalan',
+  done: 'Selesai',
+  failed: 'Gagal',
+};
 
 export function ChatTab({
   snapshot,
@@ -69,6 +93,7 @@ export function ChatTab({
 }: ChatTabProps) {
   const [draft, setDraft] = useState('');
   const [includeSelection, setIncludeSelection] = useState(true);
+  const [executionMode, setExecutionMode] = useState<ExecutionMode>('auto');
   const [attachments, setAttachments] = useState<ChatImageAttachment[]>([]);
   const [attachError, setAttachError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -110,7 +135,7 @@ export function ChatTab({
       return;
     }
     const attachEditor = Boolean(includeSelection && !editorContext?.isSensitive);
-    onSend(trimmed, attachEditor, attachments);
+    onSend(trimmed, attachEditor, attachments, executionMode);
     onClearFileSuggestions();
     setDraft('');
     setAttachments([]);
@@ -136,7 +161,16 @@ export function ChatTab({
     if (snapshot.isGenerating || !hasProvider) {
       return;
     }
-    onSend(cmd, Boolean(includeSelection && !editorContext?.isSensitive), attachments);
+    if (cmd === '/team' || cmd === '/research') {
+      setDraft((prev) => (prev.trim() ? prev : `${cmd} `));
+      return;
+    }
+    onSend(
+      cmd,
+      Boolean(includeSelection && !editorContext?.isSensitive),
+      attachments,
+      executionMode,
+    );
     setAttachments([]);
     setAttachError(null);
   };
@@ -297,6 +331,52 @@ export function ChatTab({
                 </div>
               )}
 
+              {msg.agentTrace && msg.agentTrace.length > 0 && (
+                <details
+                  className="think-block agent-trace"
+                  open={msg.agentTrace.some((t) => t.status === 'running')}
+                >
+                  <summary>
+                    Proses Tim Agent ({msg.agentTrace.filter((t) => t.status === 'done').length}/
+                    {msg.agentTrace.length} selesai)
+                  </summary>
+                  <div className="trace-list">
+                    {msg.agentTrace.map((step) => (
+                      <div key={step.id} className="trace-item">
+                        <div className="trace-head">
+                          <strong
+                            title={
+                              step.providerLabel
+                                ? `${step.providerLabel}${step.model ? ` · ${step.model}` : ''}`
+                                : undefined
+                            }
+                          >
+                            {step.roleLabel}
+                          </strong>
+                          <span
+                            className={`badge ${
+                              step.status === 'done'
+                                ? 'badge-active'
+                                : step.status === 'failed'
+                                  ? 'badge-warn'
+                                  : 'badge-muted'
+                            }`}
+                          >
+                            {TRACE_STATUS_LABELS[step.status]}
+                            {step.durationMs ? ` · ${Math.round(step.durationMs / 1000)}d` : ''}
+                          </span>
+                        </div>
+                        <div className="muted-text">{step.title}</div>
+                        {step.error && <div className="trace-error">{step.error}</div>}
+                        {step.output && (
+                          <div className="trace-output">{step.output}</div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+
               {msg.content ? (
                 msg.role === 'assistant' ? (
                   <MarkdownContent
@@ -322,6 +402,26 @@ export function ChatTab({
       </div>
 
       <div className="chat-composer">
+        <div className="context-chip-row mode-row">
+          {(['single', 'auto', 'multi-agent'] as ExecutionMode[]).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              className={`skill-chip ${executionMode === mode ? 'active' : ''}`}
+              title={
+                mode === 'single'
+                  ? 'Selalu gunakan 1 model'
+                  : mode === 'auto'
+                    ? '1 model untuk chat ringan, orkestrator otomatis untuk tugas kompleks'
+                    : 'Aktifkan 1 orkestrator + worker spesialis sesuai capability'
+              }
+              onClick={() => setExecutionMode(mode)}
+            >
+              {MODE_LABELS[mode]}
+            </button>
+          ))}
+        </div>
+
         <div className="context-chip-row">
           <span className={`badge ${memoryActive ? 'badge-active' : 'badge-muted'}`}>
             {memoryActive ? 'Memory: Aktif' : 'Memory: Jeda'}

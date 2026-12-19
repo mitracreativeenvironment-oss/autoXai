@@ -1,7 +1,9 @@
 import type {
+  AgentStepTrace,
   ChatImageAttachment,
   ChatSnapshotPayload,
   EditorSelectionContext,
+  ExecutionMode,
 } from './chat';
 import type {
   DiscoveredSshKey,
@@ -81,6 +83,7 @@ export type WebviewToHostMessage =
       content: string;
       includeSelection: boolean;
       attachments?: ChatImageAttachment[];
+      executionMode?: ExecutionMode;
     }
   | { type: 'chat:searchFiles'; query: string }
   | { type: 'chat:stop' }
@@ -153,6 +156,12 @@ export type HostToWebviewMessage =
       switchedFrom?: string;
       error?: string;
       cancelled?: boolean;
+    }
+  | {
+      type: 'chat:agentTrace';
+      sessionId: string;
+      messageId: string;
+      trace: AgentStepTrace[];
     }
   | { type: 'chat:editorContext'; context: EditorSelectionContext | null }
   | { type: 'chat:fileSuggestions'; files: string[] }

@@ -119,14 +119,14 @@ Supaya setiap area berjalan paralel tanpa bentrok dan minim *rework*:
 - [x] Verify, package `autoxai-1.3.0.vsix`
 
 ### `v1.4.0` — Multi-Agent Orchestrator Mode
-- [ ] Kontrak data mode eksekusi & `agentTrace`
-- [ ] Backend `Orchestrator` (Planner → Workers paralel/berurutan → Synthesizer + abort paralel)
-- [ ] Frontend selector `Single` / `Auto` / `Multi-Agent`, `/team`, & panel `<details>` **"Proses Tim Agent"**
-- [ ] Security (worker reviewer memakai `owasp-security` / `security-audit` & filter rahasia antar agent)
-- [ ] Error, Bug & QA (penanganan gagal parsial 1 worker, batas timeout/putaran, unit test orkestrator)
-- [ ] Tester (verifikasi pembagian tugas 11 peran, 4 aturan koordinasi, & hasil sintesis akhir vs permintaan awal pengguna)
-- [ ] Riset & Referensi (`src/context/urlReader.ts`: baca URL web/GitHub publik dengan blokir SSRF/IP privat, batas ukuran, & sanitasi teks)
-- [ ] Verify, package `autoxai-1.4.0.vsix`, tag & push
+- [x] Kontrak data mode eksekusi & `agentTrace`
+- [x] Backend `Orchestrator` (Planner → Workers paralel/berurutan → Synthesizer + abort paralel)
+- [x] Frontend selector `Single` / `Auto` / `Multi-Agent`, `/team`, & panel `<details>` **"Proses Tim Agent"**
+- [x] Security (worker reviewer + filter rahasia antar agent & anti-SSRF URL reader)
+- [x] Error, Bug & QA (penanganan gagal parsial 1 worker, batas timeout/putaran, unit test orkestrator)
+- [x] Tester (verifikasi pembagian tugas 11 peran, 4 aturan koordinasi, & hasil sintesis akhir vs permintaan awal pengguna)
+- [x] Riset & Referensi (`src/context/urlReader.ts`: baca URL web/GitHub publik dengan blokir SSRF/IP privat, batas ukuran, & sanitasi teks)
+- [x] Verify, package `autoxai-1.4.0.vsix`
 
 ### `v1.5.0` — Dukungan Video Kondisional
 - [ ] Validator video (`mp4`, `webm`, `mov`) + batas ukuran/durasi

@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { MultiAgentOrchestrator } from './agents/orchestrator';
 import { BackupService } from './backup/backupService';
 import { ChatController } from './chat/chatController';
 import { ChatStore } from './chat/chatStore';
@@ -48,11 +49,14 @@ export function activate(context: vscode.ExtensionContext): void {
     workspaceScanner,
   });
   const chatStore = new ChatStore(context);
+  const orchestrator = new MultiAgentOrchestrator(configManager, failoverManager);
   const chatController = new ChatController(
     chatStore,
+    configManager,
     failoverManager,
     memoryStore,
     skillManager,
+    orchestrator,
   );
   const statusBar = new AutoXaiStatusBar();
   const mainViewProvider = new MainViewProvider(

@@ -2,7 +2,7 @@
 
 **autoXai** adalah ekstensi Visual Studio Code untuk penggunaan pribadi/internal yang menggabungkan **manajemen otomatis API AI**, **AI Chat terintegrasi**, **Smart Memory & internal scan proyek**, **Skill AI**, serta **koneksi GitHub berbasis Deploy Key**.
 
-> **Status:** Rilis **`v1.3.0`** — termasuk **Multimodal Screenshot (`Ctrl+V` / drag & drop / 📎) + Capability Tags + Smart Conditional Routing + `/ui-review`**.  
+> **Status:** Rilis **`v1.4.0`** — termasuk **Multi-Agent Orchestrator (11 peran, `/team`, `Single`/`Auto`/`Multi-Agent`)**, **Riset URL/GitHub (`/research`)**, **Multimodal Screenshot**, **240 skill bawaan**, dan **Backup `.axbk`**.  
 > Detail arsitektur, roadmap, dan keputusan teknis ada di [doc/PLANNING.md](./doc/PLANNING.md).
 
 ---
@@ -62,7 +62,7 @@
 
 ### Instal melalui Terminal (CLI)
 ```bash
-code --install-extension autoxai-1.3.0.vsix
+code --install-extension autoxai-1.4.0.vsix
 ```
 
 ### Uninstall

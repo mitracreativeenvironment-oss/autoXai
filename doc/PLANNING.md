@@ -4,7 +4,7 @@ Dokumen perencanaan, arsitektur, roadmap, dan keputusan teknis untuk pengembanga
 
 > Untuk ringkasan proyek dan panduan penggunaan, lihat [README.md](../README.md).
 >
-> **Status:** Rilis **`v1.3.0`** selesai (Multimodal Gambar/Screenshot, Capability Tags, Smart Routing, & `/ui-review`).
+> **Status:** Rilis **`v1.4.0`** selesai (Multi-Agent Orchestrator 11 peran + Riset URL/GitHub `/research`).
 
 ---
 
@@ -315,19 +315,19 @@ Tujuan pengembangan berikutnya adalah membuat seluruh model aktif yang terdaftar
   - Test routing kondisional (`text`/`code`/`vision`/`video`), filter failover berbasis capability, dan validasi lampiran gambar.
 
 ### Tahap B — `v1.4.0`: Multi-Agent Orchestrator Mode
-- [ ] **Mode Eksekusi di Chat (`Single` / `Auto` / `Multi-Agent`)**
+- [x] **Mode Eksekusi di Chat (`Single` / `Auto` / `Multi-Agent`)**
   - `Single`: selalu pakai 1 model aktif seperti sebelumnya.
   - `Auto`: pakai 1 model terbaik sesuai capability; otomatis menawarkan/menjalankan orkestrator saat tugas terdeteksi kompleks.
   - `Multi-Agent` (atau perintah `/team <tugas>`): selalu aktifkan tim model terdaftar yang relevan.
-- [ ] **Engine Orkestrator (`src/agents/orchestrator.ts`)**
+- [x] **Engine Orkestrator (`src/agents/orchestrator.ts`)**
   - **Tahap 1 — Planner (Orchestrator):** 1 model berlabel `orchestrator` memecah tugas kompleks menjadi daftar sub-tugas terstruktur (maks. 2–5 sub-tugas) lengkap dengan target capability tiap sub-tugas.
   - **Tahap 2 — Workers (Saling Membantu):** menjalankan worker aktif yang cocok secara paralel/berurutan (mis. *Worker Vision* analisa screenshot → *Worker Code* tulis perbaikan → *Worker Review* audit bug/keamanan).
   - **Tahap 3 — Synthesizer (Orchestrator):** menggabungkan seluruh hasil worker menjadi satu jawaban akhir yang rapi, konsisten, dan siap pakai (tetap menjaga aturan jawaban default bersih).
-- [ ] **Transparansi & Kontrol Pengguna di UI (`ChatTab.tsx`)**
+- [x] **Transparansi & Kontrol Pengguna di UI (`ChatTab.tsx`)**
   - Panel lipat `<details>` **"Proses Tim Agent"** agar pengguna bisa meninjau siapa mengerjakan sub-tugas apa tanpa mengganggu jawaban utama.
   - Batas keamanan & efisiensi: batas jumlah sub-tugas/putaran, timeout per worker, dan tombol **Hentikan** yang membatalkan seluruh worker aktif sekaligus.
   - Fallback aman: jika hanya ada 1 model aktif, otomatis berjalan dalam mode `Single`.
-- [ ] **Unit Test**
+- [x] **Unit Test**
   - Test parser rencana sub-tugas JSON, penugasan worker berbasis capability, penanganan gagal parsial 1 worker, dan pembatalan paralel.
 
 ### Tahap C — `v1.5.0`: Dukungan Video Kondisional
@@ -397,6 +397,7 @@ Tujuan pengembangan berikutnya adalah membuat seluruh model aktif yang terdaftar
 - **Rilis `v1.2.0`**: 240 skill pribadi dibundel sebagai skill dasar bawaan di `assets/default-skills/` (auto-seed sekali per versi saat instalasi pertama tanpa menimpa edit user, tombol `Pulihkan Dasar`), serta kotak pencarian, filter (`Semua`/`Aktif`/`Proyek`/`Global`), dan pagination di `SkillsTab.tsx`.
 - **Perencanaan lanjutan dicatat (`v1.3.0` – `v1.5.0`)**: roadmap terurai untuk **Multimodal Gambar/Screenshot + Capability Tags & Smart Conditional Routing (`v1.3.0`)**, **Multi-Agent Orchestrator Mode (`v1.4.0`)**, dan **Dukungan Video Kondisional (`v1.5.0`)**.
 - **Rilis `v1.3.0` selesai**: Capability Tags (`text`/`code`/`vision`/`video`/`reasoning`) + Role (`orchestrator`/`worker`), migrasi otomatis `ApiConfigManager`, `ModelRouter` kondisional + filter failover berbasis kemampuan, dukungan multimodal gambar di 4 adapter native, input screenshot (`Ctrl+V`, drag & drop, `📎 Gambar`, kompresi otomatis), preview thumbnail, Quick Action `/ui-review` lintas Web/Android/Desktop, dan 22/22 unit test lulus.
+- **Rilis `v1.4.0` selesai**: Multi-Agent Orchestrator (`src/agents/roles.ts` 11 peran + `orchestrator.ts` Planner → Workers paralel → Synthesizer + 4 aturan koordinasi), mode `Single`/`Auto`/`Multi-Agent` & `/team`, panel `<details>` **"Proses Tim Agent"**, pembaca URL/GitHub anti-SSRF (`src/context/urlReader.ts` + `/research`), serta 27/27 unit test lulus.
 
 ---
 

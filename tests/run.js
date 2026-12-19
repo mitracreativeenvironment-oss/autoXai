@@ -11,6 +11,7 @@ const testFiles = [
   'tests/sensitiveFiles.test.ts',
   'tests/backup.test.ts',
   'tests/routing.test.ts',
+  'tests/orchestrator.test.ts',
 ];
 
 const outDir = join(__dirname, '..', 'dist-test');

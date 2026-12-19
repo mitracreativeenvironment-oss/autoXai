@@ -6,6 +6,20 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-19
+
+### Added
+- **Multi-Agent Orchestrator Mode (`src/agents/roles.ts`, `src/agents/orchestrator.ts`)**:
+  - Katalog **11 peran** universal (lintas Web, Android/Mobile, dan Aplikasi Komputer/Desktop): `Arsitek & Skema Data`, `Riset & Referensi`, `Tampilan (UI/UX)`, `Animasi & Motion`, `Frontend / Implementasi`, `Backend / Logic`, `API Koneksi / Integrasi`, `Security / Keamanan`, `Error, Bug & QA`, `Tester / Verifikasi`, dan `DevOps, Build & Rilis`.
+  - 4 aturan koordinasi aktif: prioritas resolusi konflik (`Security → Bug → Performa → Visual`), format *handoff* seragam, *Budget Guard* (maks. 4 worker default), dan catatan konfirmasi manusia (*Human-in-the-Loop*).
+  - Alur 3 tahap: **Planner** → **Workers paralel** (membagi beban ke semua model aktif sesuai capability) → **Synthesizer** (1 jawaban akhir rapi), dengan toleransi gagal parsial & tombol **Hentikan** paralel.
+  - Mode eksekusi di Chat (`Single` | `Auto` | `Multi-Agent`) dan perintah **`/team <tugas>`** dengan fallback aman ke `Single` jika hanya 1 provider aktif.
+  - Panel lipat `<details>` **"Proses Tim Agent"** menampilkan progres & hasil tiap worker secara langsung.
+- **Riset & Pembaca Referensi URL / GitHub (`src/context/urlReader.ts`, `/research`)**:
+  - Membaca isi URL publik **`https://`** (dan otomatis mengonversi link `github.com/.../blob/...` ke raw) langsung dari chat atau via `/research <url/topik>`.
+  - Dilindungi filter anti-SSRF ketat (blokir `http://`, `file://`, `localhost`, IP privat/loopback/metadata), batas ukuran `120 KB`, dan sanitasi rahasia.
+- Ditambahkan 5 unit test baru di `tests/orchestrator.test.ts` (total **27/27 lulus**).
+
 ## [1.3.0] - 2026-12-19
 
 ### Added

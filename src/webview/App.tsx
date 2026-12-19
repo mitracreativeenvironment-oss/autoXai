@@ -181,6 +181,20 @@ export function App() {
         case 'github:notice':
           setGithubNotice({ level: msg.level, message: msg.message });
           return;
+        case 'chat:agentTrace':
+          setChatSnapshot((prev) => {
+            if (!prev.activeSession || prev.activeSession.id !== msg.sessionId) {
+              return prev;
+            }
+            const nextMessages = prev.activeSession.messages.map((m) =>
+              m.id === msg.messageId ? { ...m, agentTrace: msg.trace } : m,
+            );
+            return {
+              ...prev,
+              activeSession: { ...prev.activeSession, messages: nextMessages },
+            };
+          });
+          return;
         case 'chat:delta':
           setChatSnapshot((prev) => {
             if (!prev.activeSession || prev.activeSession.id !== msg.sessionId) {
@@ -341,8 +355,14 @@ export function App() {
             onNewSession={() => postToHost({ type: 'chat:newSession' })}
             onSelectSession={(sessionId) => postToHost({ type: 'chat:selectSession', sessionId })}
             onDeleteSession={(sessionId) => postToHost({ type: 'chat:deleteSession', sessionId })}
-            onSend={(content, includeSelection, attachments) =>
-              postToHost({ type: 'chat:send', content, includeSelection, attachments })
+            onSend={(content, includeSelection, attachments, executionMode) =>
+              postToHost({
+                type: 'chat:send',
+                content,
+                includeSelection,
+                attachments,
+                executionMode,
+              })
             }
             onStop={() => postToHost({ type: 'chat:stop' })}
             onSearchFiles={(query) => postToHost({ type: 'chat:searchFiles', query })}
