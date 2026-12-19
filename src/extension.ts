@@ -77,6 +77,12 @@ export function activate(context: vscode.ExtensionContext): void {
   syncStatusBar(statusBar, configManager, failoverManager);
 
   const runInitialScan = async () => {
+    const seededCount = await skillManager.seedDefaultSkills();
+    if (seededCount > 0) {
+      void vscode.window.showInformationMessage(
+        `autoXai: ${seededCount} skill dasar berhasil disiapkan di Global Skills.`,
+      );
+    }
     const report = await workspaceScanner.scan();
     await mainViewProvider.pushScanReport(report);
     await mainViewProvider.pushMemorySnapshot();

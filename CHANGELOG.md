@@ -6,6 +6,15 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-19
+
+### Added
+- **240 Skill Dasar Bawaan (`assets/default-skills/`)**:
+  - Seluruh 240 skill (`8` dari `.agents/skills` + `232` dari koleksi `.gemini/*`) kini otomatis dibundel ke dalam ekstensi dan disiapkan ke Global Skills saat instalasi pertama (`seedDefaultSkills()`, tidak pernah menimpa skill yang sudah diedit user dan tidak membuat ulang skill yang sengaja dihapus).
+  - Tombol **`Pulihkan Dasar`** di tab **Skills** untuk memulihkan skill dasar yang terhapus kapan saja.
+- **Pencarian, Filter, & Pagination di Tab Skills**:
+  - Kotak pencarian (nama, slug, deskripsi, tag), filter cepat (`Semua`, `Aktif`, `Proyek`, `Global`), serta tombol `Tampilkan lebih banyak` (40 item per halaman) agar daftar ratusan skill tetap ringan dan cepat.
+
 ## [1.1.0] - 2026-12-19
 
 ### Added

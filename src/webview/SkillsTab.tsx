@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   SkillDefinition,
   SkillInput,
@@ -15,7 +15,12 @@ export interface SkillsTabProps {
   onDelete: (id: string) => void;
   onToggleActive: (id: string, active: boolean) => void;
   onOpenFile: (id: string) => void;
+  onRestoreDefaults: () => void;
 }
+
+type SkillFilter = 'all' | 'active' | 'workspace' | 'global';
+
+const PAGE_SIZE = 40;
 
 interface SkillFormState {
   id?: string;
@@ -56,8 +61,12 @@ export function SkillsTab({
   onDelete,
   onToggleActive,
   onOpenFile,
+  onRestoreDefaults,
 }: SkillsTabProps) {
   const [form, setForm] = useState<SkillFormState | null>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<SkillFilter>('all');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const lastNoticeRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
@@ -67,7 +76,33 @@ export function SkillsTab({
     }
   }, [notice]);
 
-  const suggestedSet = new Set(snapshot.suggestedSkillIds);
+  const suggestedSet = useMemo(
+    () => new Set(snapshot.suggestedSkillIds),
+    [snapshot.suggestedSkillIds],
+  );
+
+  const filteredSkills = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return snapshot.skills.filter((skill) => {
+      if (filter === 'active' && !skill.active) {
+        return false;
+      }
+      if (filter === 'workspace' && skill.scope !== 'workspace') {
+        return false;
+      }
+      if (filter === 'global' && skill.scope !== 'global') {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      const hay = `${skill.name} ${skill.slug} ${skill.description} ${skill.tags.join(' ')}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [snapshot.skills, query, filter]);
+
+  const displayedSkills = filteredSkills.slice(0, visibleCount);
+  const activeCount = snapshot.skills.filter((s) => s.active).length;
 
   const handleSubmit = () => {
     if (!form) {
@@ -99,6 +134,9 @@ export function SkillsTab({
           }}
         >
           + Buat Skill Baru
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={onRestoreDefaults}>
+          Pulihkan Dasar
         </button>
       </div>
 
@@ -194,16 +232,83 @@ export function SkillsTab({
         </section>
       )}
 
-      {snapshot.skills.length === 0 ? (
+      {snapshot.skills.length > 0 && (
+        <section className="card compact-card">
+          <input
+            type="search"
+            className="pin-input"
+            style={{ width: '100%', marginBottom: 6 }}
+            placeholder={`Cari dari ${snapshot.skills.length} skill (nama, deskripsi, tag)...`}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setVisibleCount(PAGE_SIZE);
+            }}
+          />
+          <div className="context-chip-row">
+            <button
+              type="button"
+              className={`skill-chip ${filter === 'all' ? 'active' : ''}`}
+              onClick={() => {
+                setFilter('all');
+                setVisibleCount(PAGE_SIZE);
+              }}
+            >
+              Semua ({snapshot.skills.length})
+            </button>
+            <button
+              type="button"
+              className={`skill-chip ${filter === 'active' ? 'active' : ''}`}
+              onClick={() => {
+                setFilter('active');
+                setVisibleCount(PAGE_SIZE);
+              }}
+            >
+              Aktif ({activeCount})
+            </button>
+            <button
+              type="button"
+              className={`skill-chip ${filter === 'workspace' ? 'active' : ''}`}
+              onClick={() => {
+                setFilter('workspace');
+                setVisibleCount(PAGE_SIZE);
+              }}
+            >
+              Proyek
+            </button>
+            <button
+              type="button"
+              className={`skill-chip ${filter === 'global' ? 'active' : ''}`}
+              onClick={() => {
+                setFilter('global');
+                setVisibleCount(PAGE_SIZE);
+              }}
+            >
+              Global
+            </button>
+          </div>
+          <p className="muted-text" style={{ marginTop: 6 }}>
+            Menampilkan {displayedSkills.length} dari {filteredSkills.length} skill cocok
+          </p>
+        </section>
+      )}
+
+      {filteredSkills.length === 0 ? (
         <section className="card empty-card">
           <p className="card-summary">
-            Belum ada Skill AI. Klik <strong>+ Buat Skill Baru</strong> untuk membuat{' '}
-            <code>SKILL.md</code> di <code>.autoxai/skills/</code> atau global.
+            {snapshot.skills.length === 0 ? (
+              <>
+                Belum ada Skill AI. Klik <strong>+ Buat Skill Baru</strong> atau{' '}
+                <strong>Pulihkan Dasar</strong> untuk memuat skill bawaan.
+              </>
+            ) : (
+              'Tidak ada skill yang cocok dengan pencarian/filter.'
+            )}
           </p>
         </section>
       ) : (
         <section className="provider-list">
-          {snapshot.skills.map((skill) => {
+          {displayedSkills.map((skill) => {
             const isSuggested = suggestedSet.has(skill.id);
             return (
               <article
@@ -262,6 +367,16 @@ export function SkillsTab({
               </article>
             );
           })}
+
+          {filteredSkills.length > displayedSkills.length && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+            >
+              Tampilkan lebih banyak ({filteredSkills.length - displayedSkills.length} tersisa)
+            </button>
+          )}
         </section>
       )}
     </div>

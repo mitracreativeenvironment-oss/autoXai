@@ -379,6 +379,7 @@ export function App() {
               postToHost({ type: 'skills:toggleActive', id, active })
             }
             onOpenFile={(id) => postToHost({ type: 'skills:openFile', id })}
+            onRestoreDefaults={() => postToHost({ type: 'skills:restoreDefaults' })}
           />
         ) : activeTab === 'github' ? (
           <GitHubTab

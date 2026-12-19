@@ -2,7 +2,7 @@
 
 **autoXai** adalah ekstensi Visual Studio Code untuk penggunaan pribadi/internal yang menggabungkan **manajemen otomatis API AI**, **AI Chat terintegrasi**, **Smart Memory & internal scan proyek**, **Skill AI**, serta **koneksi GitHub berbasis Deploy Key**.
 
-> **Status:** Rilis **`v1.1.0`** — termasuk Backup & Restore terenkripsi (`.axbk`), dukungan Ollama `qwen3:8b`, dan respons default yang lebih bersih.  
+> **Status:** Rilis **`v1.2.0`** — termasuk **240 skill dasar bawaan**, pencarian/filter skill, Backup & Restore terenkripsi (`.axbk`), dan dukungan Ollama `qwen3:8b`.  
 > Detail arsitektur, roadmap, dan keputusan teknis ada di [doc/PLANNING.md](./doc/PLANNING.md).
 
 ---
@@ -37,8 +37,9 @@
 - Secara default `.autoxai/memory/` ditambahkan ke `.gitignore` (pribadi).
 
 ### 4. Skill AI
+- **240 skill dasar bawaan** otomatis tersedia di Global Skills saat instalasi pertama (desain UI/UX, web builder, Three.js/WebGPU, GSAP, Motion, Nuxt, Vue, CodeIgniter/CI4, OWASP/Security Audit, dll.).
 - Mendukung instruksi dan alur kerja khusus berbasis Markdown dengan frontmatter YAML (`SKILL.md` atau `.autoxai/skills/*.md`).
-- Mendukung skill global maupun khusus proyek.
+- Dilengkapi kotak pencarian, filter (`Semua` / `Aktif` / `Proyek` / `Global`), Skill Builder, dan tombol **Pulihkan Dasar**.
 
 ### 5. Koneksi GitHub (Deploy Key Only)
 - Autentikasi murni menggunakan **SSH Deploy Key** (tanpa PAT maupun OAuth akun penuh).
@@ -60,7 +61,7 @@
 
 ### Instal melalui Terminal (CLI)
 ```bash
-code --install-extension autoxai-1.1.0.vsix
+code --install-extension autoxai-1.2.0.vsix
 ```
 
 ### Uninstall

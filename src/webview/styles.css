@@ -926,3 +926,9 @@ body {
   word-break: break-word;
   line-height: 1.4;
 }
+
+.skill-chip.active {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  border-color: var(--vscode-button-background);
+}

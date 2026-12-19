@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import * as vscode from 'vscode';
 import { getAutoxaiPaths } from '../scanner/workspaceScanner';
@@ -10,6 +10,8 @@ import type {
 } from '../shared/workspace';
 
 const ACTIVE_SKILLS_KEY = 'autoxai.skills.activeIds.v1';
+const SEEDED_VERSION_KEY = 'autoxai.skills.seededDefaultVersion.v1';
+const DEFAULT_SKILLS_SEED_VERSION = '1.2.0-240skills';
 
 function toSlug(raw: string): string {
   const slug = raw
@@ -171,6 +173,54 @@ export class SkillManager implements vscode.Disposable {
   public getActiveSkillIds(): string[] {
     const raw = this.activeStorage.get<string[]>(ACTIVE_SKILLS_KEY, []);
     return Array.isArray(raw) ? raw : [];
+  }
+
+  public async seedDefaultSkills(options?: { force?: boolean }): Promise<number> {
+    const alreadySeeded = this.context.globalState.get<string | null>(SEEDED_VERSION_KEY, null);
+    if (!options?.force && alreadySeeded === DEFAULT_SKILLS_SEED_VERSION) {
+      return 0;
+    }
+
+    const bundleDir = join(this.context.extensionUri.fsPath, 'assets', 'default-skills');
+    let entries;
+    try {
+      entries = await readdir(bundleDir, { withFileTypes: true });
+    } catch {
+      return 0;
+    }
+
+    await mkdir(this.globalSkillsDir, { recursive: true });
+    let added = 0;
+
+    for (const entry of entries) {
+      if (!entry.isDirectory()) {
+        continue;
+      }
+      const srcFile = join(bundleDir, entry.name, 'SKILL.md');
+      const destDir = join(this.globalSkillsDir, entry.name);
+      const destFile = join(destDir, 'SKILL.md');
+
+      try {
+        await access(srcFile);
+      } catch {
+        continue;
+      }
+
+      try {
+        await access(destFile);
+        continue; // Never overwrite user-edited or already-present skills
+      } catch {
+        await mkdir(destDir, { recursive: true });
+        await copyFile(srcFile, destFile);
+        added += 1;
+      }
+    }
+
+    await this.context.globalState.update(SEEDED_VERSION_KEY, DEFAULT_SKILLS_SEED_VERSION);
+    if (added > 0) {
+      this.changeEmitter.fire();
+    }
+    return added;
   }
 
   public async listSkills(): Promise<SkillDefinition[]> {

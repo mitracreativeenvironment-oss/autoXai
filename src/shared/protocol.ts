@@ -92,6 +92,7 @@ export type WebviewToHostMessage =
   | { type: 'skills:delete'; id: string }
   | { type: 'skills:toggleActive'; id: string; active: boolean }
   | { type: 'skills:openFile'; id: string }
+  | { type: 'skills:restoreDefaults' }
   | { type: 'github:load' }
   | { type: 'github:generate'; input: GenerateDeployKeyInput }
   | { type: 'github:import'; input: ImportDeployKeyInput }

@@ -451,6 +451,19 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
         }
         return;
       }
+      case 'skills:restoreDefaults': {
+        const added = await this.skillManager.seedDefaultSkills({ force: true });
+        await this.pushSkillsSnapshot();
+        await this.postMessage({
+          type: 'skills:notice',
+          level: added > 0 ? 'success' : 'info',
+          message:
+            added > 0
+              ? `${added} skill dasar berhasil dipulihkan.`
+              : 'Seluruh skill dasar sudah tersedia.',
+        });
+        return;
+      }
       case 'github:load': {
         await this.pushGitHubSnapshot();
         return;
