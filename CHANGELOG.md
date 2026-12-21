@@ -4,6 +4,12 @@ Semua perubahan penting pada **autoXai** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran versi menggunakan [Semantic Versioning](https://semver.org/).
 
+## [1.6.1] - 2026-12-21
+
+### Fixed
+- Tab Audio dan Tab Video tidak lagi tampilan kosong saat belum ada job atau hasil preview. Kondisi itu memicu akses `selected.note` tanpa pemeriksaan null; sekarang memakai `selected?.note` dan komponen dapat merender state empty dengan aman.
+- Ditambahkan regresi test `tests/audioTabRender.test.tsx` untuk state kosong dan job berhasil tanpa preview.
+
 ## [1.6.0] - 2026-12-21
 
 ### Added

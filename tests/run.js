@@ -24,7 +24,8 @@ const testFiles = [
   'tests/comfyUiImageProvider.test.ts',
   'tests/comfyUiVideoProvider.test.ts',
   'tests/comfyUiAudioProvider.test.ts',
-];
+    'tests/audioTabRender.test.tsx',
+  ];
 
 const outDir = join(__dirname, '..', 'dist-test');
 
@@ -39,8 +40,9 @@ async function main() {
     bundle: true,
     platform: 'node',
     format: 'cjs',
-    target: 'node20',
-    outdir: outDir,
+        target: 'node20',
+            jsx: 'automatic',
+            outdir: outDir,
     alias: {
       vscode: mockPath,
     },
@@ -48,8 +50,8 @@ async function main() {
   });
 
   const builtFiles = testFiles.map((file) =>
-    join(outDir, file.replace(/^tests\//, '').replace(/\.ts$/, '.js')),
-  );
+      join(outDir, file.replace(/^tests\//, '').replace(/\.tsx?$/, '.js')),
+    );
 
   try {
     execFileSync(process.execPath, ['--test', ...builtFiles], {

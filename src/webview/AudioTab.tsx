@@ -257,10 +257,9 @@ export function AudioTab({
               </strong>
               <span className="muted-text">
                 {selected?.status === 'running'
-                  ? selected.note ?? 'Proses sedang berjalan.'
-                  : selected?.error ??
-                    selected.note ??
-                    'Hasil audio akan muncul di area ini setelah job selesai.'}
+                                  ? selected?.note ?? 'Proses sedang berjalan.'
+                                  : selected?.error ?? selected?.note ??
+                                    'Hasil audio akan muncul di area ini setelah job selesai.'}
               </span>
             </div>
           )}

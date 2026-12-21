@@ -3,7 +3,7 @@
 **autoXai** adalah ekstensi Visual Studio Code untuk penggunaan pribadi/internal yang menggabungkan **manajemen otomatis API AI**, **AI Chat multimodal**, **Multi-Agent Orchestrator**, **Smart Memory & internal scan proyek**, **240+ Skill AI**, **Backup terenkripsi (`.axbk`)**, serta **koneksi GitHub berbasis Deploy Key**.
 
 <!-- AUTOXAI_STATUS:START -->
-> **Versi / Tag Terbaru:** [`v1.6.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.0) · **Paket Rilis:** `autoxai-1.6.0.vsix`
+> **Versi / Tag Terbaru:** [`v1.6.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.1) · **Paket Rilis:** `autoxai-1.6.1.vsix`
 > Detail arsitektur, roadmap, dan pembagian tugas ada di [doc/PLANNING.md](./doc/PLANNING.md) & [doc/PEMBAGIAN_TUGAS.md](./doc/PEMBAGIAN_TUGAS.md).
 <!-- AUTOXAI_STATUS:END -->
 
@@ -104,14 +104,14 @@
 
 <!-- AUTOXAI_INSTALL:START -->
 ### Instal melalui VS Code UI
-1. Unduh file `autoxai-1.6.0.vsix` dari [halaman Releases tag `v1.6.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.0).
+1. Unduh file `autoxai-1.6.1.vsix` dari [halaman Releases tag `v1.6.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.1).
 2. Buka **Extensions** di VS Code (`Ctrl+Shift+X`).
 3. Klik menu `...` (kanan atas panel Extensions) → **Install from VSIX...**.
-4. Pilih file `autoxai-1.6.0.vsix`.
+4. Pilih file `autoxai-1.6.1.vsix`.
 
 ### Instal / Update melalui Terminal (CLI)
 ```bash
-code --install-extension autoxai-1.6.0.vsix --force
+code --install-extension autoxai-1.6.1.vsix --force
 ```
 <!-- AUTOXAI_INSTALL:END -->
 
@@ -131,7 +131,8 @@ code --install-extension autoxai-1.6.0.vsix --force
 <!-- AUTOXAI_RELEASES:START -->
 | Tag / Release | Tanggal | Paket `.vsix` | Ringkasan |
 | --- | --- | --- | --- |
-| [`v1.6.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.0) *(terbaru)* | 2026-12-21 | `autoxai-1.6.0.vsix` | Tab Audio / Musik (`AudioTab.tsx`, `ComfyUiAudioProvider`, pipeline media existing), ComfyUI audio adapter |
+| [`v1.6.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.1) *(terbaru)* | 2026-12-21 | `autoxai-1.6.1.vsix` | Lihat CHANGELOG.md |
+| [`v1.6.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.0) | 2026-12-21 | `autoxai-1.6.0.vsix` | Tab Audio / Musik (`AudioTab.tsx`, `ComfyUiAudioProvider`, pipeline media existing), ComfyUI audio adapter |
 | [`v1.5.3`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.3) | 2026-12-21 | `autoxai-1.5.3.vsix` | Lihat CHANGELOG.md |
 | [`v1.5.2`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.2) | 2026-12-21 | `autoxai-1.5.2.vsix` | Auto-detect yang lebih lengkap (`src/config/autoDetect.ts`), Orkestra memakai model spesifik (`src/agents/orchestrator.ts`) |
 | [`v1.5.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.1) | 2026-12-19 | `autoxai-1.5.1.vsix` | Tombol `Aktifkan Semua` & `Nonaktifkan Semua` di Tab Skills (`SkillsTab.tsx`, `SkillManager.setAllActive()`), Smart Prompt Budget Guard (`selectRelevantSkillsForPrompt()`) |
