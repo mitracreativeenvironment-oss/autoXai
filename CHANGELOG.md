@@ -4,7 +4,7 @@ Semua perubahan penting pada **autoXai** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran versi menggunakan [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.5.2] - 2026-12-21
 
 ### Added
 - **Auto-detect yang lebih lengkap (`src/config/autoDetect.ts`)**:
@@ -33,6 +33,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 ### Changed
 - Dokumentasi pengembang baru: `doc/DEVELOPMENT.md` (cara tambah provider/model, orkestra,
   build/rilis VSIX, troubleshooting). README diperbarui dengan link dan jumlah test.
+
+## [Unreleased]
 
 ## [1.5.1] - 2026-12-19
 
