@@ -3,5 +3,6 @@ dist/
 *.vsix
 autoXai-outputs/
 .autoxai/memory/
+.autoxai/media-support/
 .DS_Store
 Thumbs.db

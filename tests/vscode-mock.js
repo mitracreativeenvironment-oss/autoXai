@@ -1,5 +1,6 @@
 const files = new Map();
 const dirs = new Set(['/workspace']);
+const opened = [];
 
 function pathOf(uri) {
   return uri?.path ?? uri?.fsPath ?? String(uri);
@@ -69,8 +70,8 @@ module.exports = {
           return { type: module.exports.FileType.Directory };
         }
         if (files.has(path)) {
-          return { type: module.exports.FileType.File };
-        }
+                  return { type: module.exports.FileType.File, size: files.get(path).length };
+                }
         throw new Error(`ENOENT: ${path}`);
       },
       async createDirectory(uri) {
@@ -111,6 +112,11 @@ module.exports = {
       },
     },
   },
+  commands: {
+    executeCommand: async (command, uri) => {
+      opened.push({ command, uri });
+    },
+  },
   window: {
     activeTextEditor: null,
     showInformationMessage() {},
@@ -123,5 +129,6 @@ module.exports = {
       }
     },
     __files: files,
-    __dirs: dirs,
-  };
+      __dirs: dirs,
+      __opened: opened,
+    };

@@ -5,6 +5,7 @@ import { ChatController } from './chat/chatController';
 import { ChatStore } from './chat/chatStore';
 import { MediaOutputService } from './chat/mediaOutputService';
 import {
+  ensureMediaSupportPack,
   installMediaSupportPack,
   MEDIA_SUPPORT_PACK_VERSION,
   openMediaSupportFolder,
@@ -187,26 +188,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     void prepareMediaSupport(context);
 
     const openMediaSupport = vscode.commands.registerCommand(
-      'autoxai.openMediaSupport',
-      async () => {
-        let opened = await openMediaSupportFolder();
-        if (!opened) {
-          const result = await installMediaSupportPack(context);
-          if (!result.ok) {
-            void vscode.window.showErrorMessage(
-              `autoXai: Paket support media tidak dapat disiapkan: ${result.error}`,
-            );
-            return;
-          }
-          opened = await openMediaSupportFolder();
-        }
-        if (!opened) {
-          void vscode.window.showErrorMessage(
-            'autoXai: Buka satu folder workspace terlebih dahulu.',
-          );
-        }
-      },
-    );
+          'autoxai.openMediaSupport',
+          async () => {
+            const result = await ensureMediaSupportPack(context);
+            if (!result.ok) {
+              void vscode.window.showErrorMessage(
+                `autoXai: Paket support media tidak dapat disiapkan: ${result.error}`,
+              );
+              return;
+            }
+            if (!(await openMediaSupportFolder())) {
+              void vscode.window.showErrorMessage(
+                'autoXai: Buka satu folder workspace terlebih dahulu.',
+              );
+            }
+          },
+        );
 
     const installMediaSupport = vscode.commands.registerCommand(
       'autoxai.installMediaSupport',

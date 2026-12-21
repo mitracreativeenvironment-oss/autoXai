@@ -4,6 +4,14 @@ Semua perubahan penting pada **autoXai** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran versi menggunakan [Semantic Versioning](https://semver.org/).
 
+## [1.7.1] - 2026-12-21
+
+### Fixed
+- Paket support media tidak lagi bisa berhenti dengan folder yang tampak siap tapi belum lengkap. `installMediaSupportPack` kini menverifikasi setiap file setelah menulis, memperlakukan file 0 byte sebagai belum lengkap, dan melaporkan path target yang hilang serta path sumber yang gagal dibaca.
+- "Open Media Support Pack" kini memastikan paket lengkap lebih dulu (hanya file yang hilang yang disalin, edit user tetap) lalu membuka `README.md`, bukan folder yang mungkin kosong.
+- Unit test tambahan untuk paket sumber hilang, file 0 byte, pembagian file hilang/dilewati, dan pembukaan README; total **79/79 lulus**.
+- Versi paket internal naik ke 2, sehingga aktivasi berikutnya akan memperbaiki folder workspace yang belum lengkap tanpa perintah manual.
+
 ## [1.7.0] - 2026-12-21
 
 ### Added
