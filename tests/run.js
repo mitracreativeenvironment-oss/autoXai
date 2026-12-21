@@ -16,6 +16,10 @@ const testFiles = [
   'tests/autoDetect.test.ts',
   'tests/video.test.ts',
   'tests/skillsPrompt.test.ts',
+  'tests/mediaRequest.test.ts',
+  'tests/mediaOutput.test.ts',
+  'tests/openaiCompatible.test.ts',
+  'tests/mediaOutputService.test.ts',
 ];
 
 const outDir = join(__dirname, '..', 'dist-test');

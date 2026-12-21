@@ -62,6 +62,13 @@
 - Ekspor & pulihkan **seluruh data** lintas perangkat: provider + **API key**, **Smart Memory**, **Skill AI** (global & proyek), serta koneksi **GitHub Deploy Key** (+ passphrase & isi file kunci SSH).
 - Enkripsi **`AES-256-GCM` + `scrypt`** dengan format biner khusus `AXBK` dan passphrase wajib (minimal 8 karakter).
 
+### 8. Output Media & Penyiapan Folder
+- Perintah gambar/video/lagu terdeteksi otomatis (`/image`, `/video`, `/lagu`, `/song`), atau dengan kata kunci seperti "buatkan gambar", "buatkan video", "nyanyi lagu".
+- Folder output relatif workspace, default `autoXai-outputs/YYYY-MM-DD/...`, dikonfigurasi lewat **`autoxai.outputDir`**.
+- Setiap job memakai `manifest.json` dan `request.txt`; path final yang diharapkan `final.png`, `final.mp4`, atau `final.mp3`.
+- Penyiapan memakai API file system VS Code (`vscode.workspace.fs`), bukan terminal, sehingga otomatis mengikuti Workspace Trust, workspace aktif, dan izin file system yang ada. Jika ditolak, pesan error ditampilkan dan tidak ada fallback ke lokasi lain.
+- Catatan versi ini belum ada adapter backend generasi gambar/video/lagu; folder dan manifest disiapkan, tetapi file final belum dibuat. Model teks seperti LM Studio tidak bisa menghasilkan gambar/video/audio oleh sendirinya.
+
 ---
 
 ## 📦 Instalasi & Uninstall (`.vsix`)

@@ -80,15 +80,6 @@ export class OpenAiCompatibleAdapter implements ProviderAdapter {
   ): Promise<ProviderTestResult> {
     const started = Date.now();
     try {
-      if (!apiKey) {
-        return {
-          ok: false,
-          latencyMs: 0,
-          message: 'API key belum diisi.',
-          models: [],
-          testedAt: new Date().toISOString(),
-        };
-      }
       const models = await this.listModels(profile, apiKey);
       const latencyMs = Date.now() - started;
       const countText =

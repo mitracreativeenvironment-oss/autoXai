@@ -3,6 +3,7 @@ import { MultiAgentOrchestrator } from './agents/orchestrator';
 import { BackupService } from './backup/backupService';
 import { ChatController } from './chat/chatController';
 import { ChatStore } from './chat/chatStore';
+import { MediaOutputService } from './chat/mediaOutputService';
 import { registerCommands } from './commands';
 import { ApiConfigManager } from './config/apiConfigManager';
 import { GitHubDeployKeyManager } from './github/deployKeyManager';
@@ -50,6 +51,7 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   const chatStore = new ChatStore(context);
   const orchestrator = new MultiAgentOrchestrator(configManager, failoverManager);
+  const mediaOutputService = new MediaOutputService();
   const chatController = new ChatController(
     chatStore,
     configManager,
@@ -57,6 +59,7 @@ export function activate(context: vscode.ExtensionContext): void {
     memoryStore,
     skillManager,
     orchestrator,
+    mediaOutputService,
   );
   const statusBar = new AutoXaiStatusBar();
   const mainViewProvider = new MainViewProvider(

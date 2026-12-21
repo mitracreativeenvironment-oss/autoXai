@@ -153,6 +153,12 @@
           "type": "boolean",
           "default": true,
           "description": "Otomatis menambahkan .autoxai/memory/ ke .gitignore (pribadi)."
+        },
+        "autoxai.outputDir": {
+          "type": "string",
+          "default": "autoXai-outputs",
+          "description": "Folder output relatif ke workspace untuk file gambar, video, dan lagu.",
+          "markdownDescription": "Folder output relatif ke workspace untuk file gambar, video, dan lagu. Gunakan path relatif (mis. `output` atau `media/gambar`). autoXai tidak menulis di luar folder workspace dan tetap mengikuti Workspace Trust serta izin file system VS Code."
         }
       }
     }

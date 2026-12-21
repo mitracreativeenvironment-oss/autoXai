@@ -34,6 +34,8 @@ import type { SkillDefinition } from '../shared/workspace';
 import type { SkillManager } from '../skills/skillManager';
 import type { ChatStore } from './chatStore';
 import { validateImageAttachments } from './imageValidation';
+import { detectMediaRequests } from './mediaRequest';
+import type { MediaOutputService } from './mediaOutputService';
 import { resolveQuickAction } from './quickActions';
 import {
   extractVideoKeyframes,
@@ -86,10 +88,122 @@ export class ChatController {
     private readonly memoryStore: TaskMemoryStore,
     private readonly skillManager: SkillManager,
     private readonly orchestrator: MultiAgentOrchestrator,
+    private readonly mediaOutputService?: MediaOutputService,
   ) {}
 
   public isGenerating(): boolean {
     return this.activeAbort !== null;
+  }
+
+  private async handleMediaRequest(
+    rawContent: string,
+    sessionId: string,
+    assistantMessageId: string,
+    callbacks: ChatStreamCallbacks,
+  ): Promise<boolean> {
+    const requests = detectMediaRequests(rawContent);
+    if (requests.length === 0) {
+      return false;
+    }
+
+    if (requests.length > 1) {
+      const kinds = requests.map((request) => request.kind).join(', ');
+      const content = `Permintaan ini memuat lebih dari satu jenis media (${kinds}). Pilih satu dulu dengan perintah /image, /video, /lagu, atau /song.`;
+      await this.store.updateMessage(sessionId, assistantMessageId, {
+        content,
+        streaming: false,
+        providerLabel: 'autoXai',
+        model: 'media-router',
+      });
+      await callbacks.onDone({
+        sessionId,
+        messageId: assistantMessageId,
+        providerLabel: 'autoXai',
+        model: 'media-router',
+      });
+      await callbacks.onSnapshot();
+      return true;
+    }
+
+    const request = requests[0];
+    if (!this.mediaOutputService) {
+      const content =
+        'Fitur penyiapan output media belum aktif di build ini. Saya bisa bantu menyusun prompt/rencana, tetapi belum bisa membuat folder/file.';
+      await this.store.updateMessage(sessionId, assistantMessageId, {
+        content,
+        streaming: false,
+        providerLabel: 'autoXai',
+        model: 'media-output',
+      });
+      await callbacks.onDone({
+        sessionId,
+        messageId: assistantMessageId,
+        providerLabel: 'autoXai',
+        model: 'media-output',
+      });
+      await callbacks.onSnapshot();
+      return true;
+    }
+
+    try {
+      const job = await this.mediaOutputService.createBlockedJob({
+        kind: request.kind,
+        prompt: request.prompt,
+      });
+      const extension =
+        request.kind === 'image'
+          ? '.png'
+          : request.kind === 'video'
+            ? '.mp4'
+            : '.mp3';
+      const label =
+        request.kind === 'image'
+          ? 'gambar'
+          : request.kind === 'video'
+            ? 'video'
+            : 'lagu';
+      const content = [
+        `Saya siapkan folder output untuk permintaan ${label}:`,
+        '',
+        `\`${job.jobRelativeDir}\``,
+        '',
+        `Namun autoXai belum terhubung ke backend generasi ${label}, sehingga file final${extension} belum dibuat. Saya tidak mengklaim file sudah ada.`,
+        'Setelah backend tersedia, job ini memakai folder tersebut. Sementara itu, saya bisa bantu menyusun prompt/rencana.',
+            ].join('\n');
+
+      await this.store.updateMessage(sessionId, assistantMessageId, {
+        content,
+        streaming: false,
+        providerLabel: 'autoXai',
+        model: 'media-output',
+      });
+      await callbacks.onDone({
+        sessionId,
+        messageId: assistantMessageId,
+        providerLabel: 'autoXai',
+        model: 'media-output',
+      });
+      await callbacks.onSnapshot();
+      return true;
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Gagal menyiapkan folder output.';
+      await this.store.updateMessage(sessionId, assistantMessageId, {
+        content: `Gagal menyiapkan folder output: ${message}`,
+        streaming: false,
+        providerLabel: 'autoXai',
+        model: 'media-output',
+      });
+      await callbacks.onDone({
+        sessionId,
+        messageId: assistantMessageId,
+        providerLabel: 'autoXai',
+        model: 'media-output',
+        error: message,
+      });
+      await callbacks.onSnapshot();
+      return true;
+    }
   }
 
   public stop(): void {
@@ -318,6 +432,17 @@ export class ChatController {
     let finalAgentTrace: AgentStepTrace[] | undefined;
 
     try {
+      if (
+        await this.handleMediaRequest(
+          trimmedInput,
+          session.id,
+          assistantMessageId,
+          callbacks,
+        )
+      ) {
+        return;
+      }
+
       const [memoryPrompt, skillsPrompt] = await Promise.all([
         this.memoryStore.buildPromptContext(),
         this.skillManager.buildPromptContext(invokedSkill, content),
