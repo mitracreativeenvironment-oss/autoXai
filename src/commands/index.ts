@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import type { BackupService } from '../backup/backupService';
 import { MIN_BACKUP_PASSPHRASE_LENGTH } from '../backup/crypto';
 import type { ApiConfigManager } from '../config/apiConfigManager';
-import { detectProviderConfigs } from '../config/autoDetect';
+import { detectProviderConfigs, candidateToProviderInput } from '../config/autoDetect';
 import type { ModelFailoverManager } from '../providers/failoverManager';
 import { getProviderAdapter } from '../providers/registry';
 import { toAdapterProfile } from '../providers/types';
@@ -66,10 +66,12 @@ export function registerCommands(
   });
 
   const quickSetup = vscode.commands.registerCommand('autoxai.quickSetup', async () => {
-    const candidates = await detectProviderConfigs(configManager.list());
+    const candidates = await detectProviderConfigs(configManager.list(), (id) =>
+      configManager.getApiKey(id),
+    );
     if (candidates.length === 0) {
       const open = await vscode.window.showInformationMessage(
-        'autoXai: Tidak ditemukan API key di env var/.env maupun server Ollama lokal. Tambah provider secara manual?',
+        'autoXai: Tidak ditemukan provider/key di env var/.env maupun server Ollama/LM Studio lokal. Tambah provider secara manual?',
         'Buka Tab Providers',
       );
       if (open === 'Buka Tab Providers') {
@@ -79,11 +81,15 @@ export function registerCommands(
     }
 
     const picks = candidates.map((c) => ({
-      label: `${c.alreadyExists ? '$(check) ' : '$(add) '}${c.label}`,
-      description: `${c.source}${c.alreadyExists ? ' (sudah ada)' : ''}`,
-      detail: `${c.type} · ${c.baseUrl}${c.keyHint ? ` · key ${c.keyHint}` : ''}`,
-      candidate: c,
-    }));
+          label: `${c.alreadyExists ? '$(check) ' : '$(add) '}${c.label}`,
+          description: `${c.source}${c.alreadyExists ? ' (sudah ada)' : ''}${
+            c.models && c.models.length > 0 ? ` · ${c.models.length} model` : ''
+          }`,
+          detail: `${c.type} · ${c.baseUrl}${
+            c.models && c.models.length > 0 ? ` · ${c.models.length} model` : ''
+          }${c.keyHint ? ` · key ${c.keyHint}` : ''}`,
+          candidate: c,
+        }));
 
     const chosen = await vscode.window.showQuickPick(picks, {
       title: 'autoXai — Quick Setup (Auto-Detect)',
@@ -94,17 +100,12 @@ export function registerCommands(
       return;
     }
 
-    await configManager.save({
-      label: chosen.candidate.label,
-      type: chosen.candidate.type,
-      baseUrl: chosen.candidate.baseUrl,
-      apiKey: chosen.candidate.apiKey,
-      defaultModel: chosen.candidate.defaultModel,
-      enabled: true,
-    });
-    void vscode.window.showInformationMessage(
-      `autoXai: "${chosen.candidate.label}" berhasil diimpor. Membuka tab Providers untuk verifikasi.`,
-    );
+    await configManager.save(candidateToProviderInput(chosen.candidate));
+        void vscode.window.showInformationMessage(
+          chosen.candidate.alreadyExists
+            ? `autoXai: "${chosen.candidate.label}" diperbarui. Membuka tab Providers untuk verifikasi.`
+            : `autoXai: "${chosen.candidate.label}" berhasil diimpor. Membuka tab Providers untuk verifikasi.`,
+        );
     await mainViewProvider.revealTab('providers');
   });
 

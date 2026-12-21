@@ -25,6 +25,8 @@ export interface PlannedSubtask {
   title: string;
   instruction: string;
   needsVision: boolean;
+  providerId?: string;
+  model?: string;
 }
 
 export function shouldUseMultiAgent(params: {
@@ -64,39 +66,49 @@ export function parseOrchestratorPlan(
   const candidate = fenced ? fenced[1].trim() : rawText.trim();
 
   const arrStart = candidate.indexOf('[');
-  const arrEnd = candidate.lastIndexOf(']');
-  if (arrStart === -1 || arrEnd <= arrStart) {
-    return fallback;
-  }
-
-  try {
-    const parsed = JSON.parse(candidate.slice(arrStart, arrEnd + 1)) as Array<{
-      role?: string;
-      title?: string;
-      instruction?: string;
-      needsVision?: boolean;
-    }>;
-    if (!Array.isArray(parsed)) {
+    const arrEnd = candidate.lastIndexOf(']');
+    if (arrStart === -1 || arrEnd <= arrStart) {
       return fallback;
     }
 
-    const valid: PlannedSubtask[] = [];
-    for (const item of parsed) {
-      const role = item.role as AgentRoleId;
-      if (!VALID_AGENT_ROLE_IDS.includes(role)) {
-        continue;
+    try {
+      const parsed = JSON.parse(candidate.slice(arrStart, arrEnd + 1)) as Array<{
+        role?: string;
+        title?: string;
+        instruction?: string;
+        needsVision?: boolean;
+        providerId?: string;
+        model?: string;
+      }>;
+      if (!Array.isArray(parsed)) {
+        return fallback;
       }
-      const title = String(item.title ?? AGENT_ROLE_CATALOG[role].label).trim().slice(0, 80);
-      const instruction = String(item.instruction ?? title).trim().slice(0, 600);
-      if (!instruction) {
-        continue;
-      }
-      valid.push({
-        role,
-        title: title || AGENT_ROLE_CATALOG[role].label,
-        instruction,
-        needsVision: Boolean(item.needsVision && hasImages),
-      });
+
+      const valid: PlannedSubtask[] = [];
+      for (const item of parsed) {
+        const role = item.role as AgentRoleId;
+        if (!VALID_AGENT_ROLE_IDS.includes(role)) {
+          continue;
+        }
+        const title = String(item.title ?? AGENT_ROLE_CATALOG[role].label).trim().slice(0, 80);
+        const instruction = String(item.instruction ?? title).trim().slice(0, 600);
+        if (!instruction) {
+          continue;
+        }
+        const providerId =
+          typeof item.providerId === 'string' && item.providerId.trim()
+            ? item.providerId.trim().slice(0, 100)
+            : undefined;
+        const model =
+          typeof item.model === 'string' && item.model.trim() ? item.model.trim().slice(0, 200) : undefined;
+        valid.push({
+          role,
+          title: title || AGENT_ROLE_CATALOG[role].label,
+          instruction,
+          needsVision: Boolean(item.needsVision && hasImages),
+          providerId,
+          model,
+        });
       if (valid.length >= HARD_MAX_WORKERS) {
         break;
       }
@@ -154,6 +166,42 @@ function buildDefaultPlan(hasImages: boolean): PlannedSubtask[] {
   ];
 }
 
+const NON_CHAT_MODEL_PATTERN =
+  /\b(?:image|images|diffusion|flux|wan|video|music|audio|tts|stt|embedding|embed|clip|generate|generation)\b/i;
+const VISION_MODEL_PATTERN =
+  /\b(?:vision|visual|llava|gpt-4o|gpt-4\.1|qwen-?vl|instructable)\b/i;
+
+function isChatModel(model: string): boolean {
+  const lower = model.toLowerCase();
+  if (VISION_MODEL_PATTERN.test(lower)) {
+    return true;
+  }
+  return !NON_CHAT_MODEL_PATTERN.test(lower);
+}
+
+function providerHasChatModel(provider: ProviderProfile): boolean {
+  const candidates = [...provider.models, provider.defaultModel];
+  return candidates.some((model) => isChatModel(model));
+}
+
+function selectChatModel(provider: ProviderProfile, preferredModel?: string): string {
+  const candidates = provider.models;
+  if (!preferredModel) {
+    return isChatModel(provider.defaultModel)
+      ? provider.defaultModel
+      : candidates.find((model) => isChatModel(model)) ?? provider.defaultModel;
+  }
+  if (!candidates.includes(preferredModel)) {
+      return isChatModel(provider.defaultModel)
+        ? provider.defaultModel
+        : candidates.find((model) => isChatModel(model)) ?? provider.defaultModel;
+    }
+  if (isChatModel(preferredModel)) {
+    return preferredModel;
+  }
+  return candidates.find((model) => isChatModel(model)) ?? provider.defaultModel;
+}
+
 function pickBestWorkerProvider(
   providers: ProviderProfile[],
   role: AgentRoleId,
@@ -161,12 +209,22 @@ function pickBestWorkerProvider(
   usageCount: Map<string, number>,
 ): ProviderProfile[] {
   const roleDef = AGENT_ROLE_CATALOG[role];
-  const eligible = needsVision
-    ? providers.filter((p) => p.capabilities.includes('vision'))
-    : providers;
+  const eligible = providers.filter(
+    (p) =>
+      p.enabled &&
+      (needsVision
+        ? p.capabilities.includes('vision')
+        : true) &&
+      providerHasChatModel(p),
+  );
 
   if (eligible.length === 0) {
-    return providers.filter((p) => p.capabilities.includes('text'));
+    return providers.filter(
+      (p) =>
+        p.enabled &&
+        p.capabilities.includes('text') &&
+        providerHasChatModel(p),
+    );
   }
 
   return [...eligible].sort((a, b) => {
@@ -186,6 +244,62 @@ function pickBestWorkerProvider(
     };
     return score(b) - score(a);
   });
+}
+
+function buildPlannerCatalog(providers: ProviderProfile[]): string {
+  if (providers.length === 0) {
+    return '(belum ada provider aktif)';
+  }
+  return providers
+      .map((provider) => {
+        const chatModels = provider.models.filter(isChatModel);
+        const hidden = provider.models.length - chatModels.length;
+        const modelLabel =
+          chatModels.length > 0
+            ? chatModels.join(', ') + (hidden > 0 ? ` (+${hidden} non-chat disensor)` : '')
+            : `(tanpa model chat; default ${provider.defaultModel})`;
+        const capabilities =
+          provider.capabilities.length > 0 ? provider.capabilities.join(', ') : 'text';
+        return `- providerId: ${provider.id} | ${provider.label} | role: ${provider.role} | capability: ${capabilities} | model: ${modelLabel}`;
+      })
+      .join('\n');
+}
+
+interface WorkerTarget {
+  provider: ProviderProfile;
+  model: string;
+}
+
+export function resolveWorkerTarget(
+  enabled: ProviderProfile[],
+  subtask: PlannedSubtask,
+  plannerProvider: ProviderProfile,
+  usageCount: Map<string, number>,
+): WorkerTarget {
+  const supports = (provider: ProviderProfile) =>
+    subtask.needsVision
+      ? provider.capabilities.includes('vision')
+      : provider.capabilities.some((capability) => capability === 'text' || capability === 'vision');
+
+  const requested = subtask.providerId
+    ? enabled.find((provider) => provider.id === subtask.providerId)
+    : undefined;
+
+  if (requested && supports(requested) && providerHasChatModel(requested)) {
+      return { provider: requested, model: selectChatModel(requested, subtask.model) };
+    }
+
+    const candidates = pickBestWorkerProvider(
+      enabled,
+      subtask.role,
+      subtask.needsVision,
+      usageCount,
+    );
+    const fallback =
+      candidates.find((provider) => providerHasChatModel(provider)) ??
+      candidates[0] ??
+      plannerProvider;
+    return { provider: fallback, model: selectChatModel(fallback, subtask.model) };
 }
 
 export interface RunMultiAgentParams {
@@ -221,16 +335,18 @@ export class MultiAgentOrchestrator {
 
     // Phase 1: Planner breaks down complex request into focused subtasks (Budget Guard max 4)
     const plannerPrompt = [
-      'Kamu adalah Orchestrator Planner. Pecah tugas berikut menjadi 2 sampai 4 sub-tugas paling relevan.',
-      `Peran yang tersedia: ${VALID_AGENT_ROLE_IDS.join(', ')}.`,
-      COORDINATION_PRIORITY_RULE,
-      'Jawab HANYA dalam format JSON array valid tanpa teks tambahan:',
-      '[{"role":"ui_ux","title":"...","instruction":"...","needsVision":false}]',
-      '',
-      `Ada lampiran gambar/screenshot: ${hasImages ? 'YA' : 'TIDAK'}`,
-      'Tugas pengguna:',
-      params.prompt,
-    ].join('\n');
+          'Kamu adalah Orchestrator Planner. Pecah tugas berikut menjadi 2 sampai 4 sub-tugas paling relevan.',
+          `Peran yang tersedia: ${VALID_AGENT_ROLE_IDS.join(', ')}.`,
+          COORDINATION_PRIORITY_RULE,
+          'Jawab HANYA dalam format JSON array valid tanpa teks tambahan.',
+          '[{"role":"ui_ux","title":"...","instruction":"...","needsVision":false,"providerId":"...","model":"..."}]',
+          'Untuk setiap sub-tugas, pilih providerId dan model dari daftar berikut bila sesuai. Jika tidak yakin, kosongkan keduanya agar autoXai memilih otomatis.',
+          `Daftar provider/model aktif:\n${buildPlannerCatalog(enabled)}`,
+          '',
+          `Ada lampiran gambar/screenshot: ${hasImages ? 'YA' : 'TIDAK'}`,
+          'Tugas pengguna:',
+          params.prompt,
+        ].join('\n');
 
     let planRaw = '';
     const planOutcome = await this.failoverManager.executeWithFailover(
@@ -284,16 +400,17 @@ export class MultiAgentOrchestrator {
         }
         const started = Date.now();
         const roleDef = AGENT_ROLE_CATALOG[st.role];
-        const workerCandidates = pickBestWorkerProvider(enabled, st.role, st.needsVision, usageCount);
-        const preferredTarget = workerCandidates[0] ?? plannerProvider;
+        const target = resolveWorkerTarget(enabled, st, plannerProvider, usageCount);
+                const preferredTarget = target.provider;
+                const selectedModel = target.model;
 
-        usageCount.set(preferredTarget.id, (usageCount.get(preferredTarget.id) ?? 0) + 1);
-        trace[idx] = {
-          ...trace[idx],
-          status: 'running',
-          providerLabel: preferredTarget.label,
-          model: preferredTarget.defaultModel || 'default',
-        };
+                usageCount.set(preferredTarget.id, (usageCount.get(preferredTarget.id) ?? 0) + 1);
+                trace[idx] = {
+                  ...trace[idx],
+                  status: 'running',
+                  providerLabel: preferredTarget.label,
+                  model: selectedModel,
+                };
         await params.onTrace(trace.map((t) => ({ ...t })));
 
         try {
@@ -321,10 +438,11 @@ export class MultiAgentOrchestrator {
                   images: st.needsVision ? params.images : undefined,
                 },
               ],
-              signal: params.signal,
-              onChunk: (chunk) => {
-                output += chunk;
-              },
+                            model: selectedModel,
+                            signal: params.signal,
+                            onChunk: (chunk) => {
+                              output += chunk;
+                            },
             },
             apiKey,
           );
@@ -333,7 +451,7 @@ export class MultiAgentOrchestrator {
             ...trace[idx],
             status: 'done',
             providerLabel: preferredTarget.label,
-            model: result.model,
+            model: result.model || selectedModel,
             output: output.trim(),
             durationMs: Date.now() - started,
           };

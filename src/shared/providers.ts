@@ -133,6 +133,9 @@ export interface DetectedConfigCandidate {
   requiresApiKey: boolean;
   keyHint?: string;
   alreadyExists: boolean;
+  models?: string[];
+  providerId?: string;
+  enabled?: boolean;
 }
 
 export interface FailoverEvent {

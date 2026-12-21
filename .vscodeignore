@@ -19,3 +19,4 @@ PLANNING.md
 **/*.ts
 **/*.tsx
 !dist/**
+.github/**

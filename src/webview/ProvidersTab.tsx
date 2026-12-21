@@ -305,34 +305,54 @@ export function ProvidersTab({
             </button>
           </div>
           {detectedCandidates === null ? (
-            <p className="muted-text">Memindai env var, workspace .env, dan Ollama lokal...</p>
-          ) : detectedCandidates.length === 0 ? (
-            <p className="muted-text">
-              Tidak ditemukan API key di environment variable / `.env` maupun server Ollama lokal.
-            </p>
-          ) : (
-            <div className="detected-list">
-              {detectedCandidates.map((c) => (
-                <div key={c.candidateId} className="detected-item">
-                  <div className="detected-info">
-                    <strong>{c.label}</strong>
-                    <span className="muted-text">{c.source}</span>
-                    <span className="muted-text">
-                      {c.baseUrl}
-                      {c.keyHint ? ` · Key ${c.keyHint}` : ' · Tanpa key'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-small btn-primary"
-                    onClick={() => onImportDetected(c.candidateId)}
-                  >
-                    {c.alreadyExists ? 'Impor Ulang' : 'Impor'}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+                      <p className="muted-text">
+                        Memindai provider tersimpan, env var/.env, Ollama, dan server lokal (LM Studio,
+                        llama.cpp, vLLM)...
+                      </p>
+                    ) : detectedCandidates.length === 0 ? (
+                      <p className="muted-text">
+                        Tidak ditemukan provider/key atau server lokal. Tambah provider secara manual, atau
+                        pastikan Ollama/LM Studio/llama.cpp berjalan.
+                      </p>
+                    ) : (
+                      <div className="detected-list">
+                        {detectedCandidates.map((c) => (
+                          <div key={c.candidateId} className="detected-item">
+                            <div className="detected-info">
+                              <strong>{c.label}</strong>
+                              {c.alreadyExists && <span className="badge badge-muted">sudah ada</span>}
+                              {c.enabled === false && <span className="badge badge-muted">nonaktif</span>}
+                              <span className="muted-text">{c.source}</span>
+                              <span className="muted-text">
+                                {c.baseUrl}
+                                {c.keyHint
+                                  ? ` · Key ${c.keyHint}`
+                                  : c.requiresApiKey
+                                    ? ' · Perlu API key'
+                                    : ' · Tanpa key'}
+                              </span>
+                              {c.models && c.models.length > 0 && (
+                                <span className="muted-text">
+                                  {c.models.length} model · {c.models.slice(0, 3).join(', ')}
+                                  {c.models.length > 3 ? ` +${c.models.length - 3}` : ''}
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn-small btn-primary"
+                              onClick={() => onImportDetected(c.candidateId)}
+                            >
+                              {c.alreadyExists
+                                ? c.models && c.models.length > 0
+                                  ? `Perbarui (${c.models.length} model)`
+                                  : 'Impor Ulang'
+                                : `Impor${c.models && c.models.length > 0 ? ` (${c.models.length} model)` : ''}`}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
         </section>
       )}
 

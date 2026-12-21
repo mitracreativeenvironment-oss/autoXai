@@ -1,0 +1,109 @@
+name: Build VSIX
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag yang ingin dibuild/diperbarui (mis. v1.5.1)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vsix-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve tag
+        id: target
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.tag }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Validate tag and package version
+        id: version
+        run: |
+          TAG="${{ steps.target.outputs.tag }}"
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Tag harus format vX.Y.Z (atau prerelease), dapat:$TAG"
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$PKG_VERSION" ]; then
+            echo "Tag $TAG tidak cocok dengan package.json $PKG_VERSION"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build VSIX
+        run: npm run package
+
+      - name: Verify VSIX
+        run: |
+          VSIX="autoxai-${{ steps.version.outputs.version }}.vsix"
+          test -s "$VSIX"
+          unzip -t "$VSIX" >/dev/null
+          echo "VSIX siap: $VSIX ($(du -h "$VSIX" | cut -f1))"
+
+      - name: Check existing release asset
+        id: asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.target.outputs.tag }}"
+          VSIX="autoxai-${{ steps.version.outputs.version }}.vsix"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "$VSIX"; then
+              echo "exists=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "exists=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload or create release
+        if: steps.asset.outputs.exists != 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.target.outputs.tag }}"
+          VSIX="autoxai-${{ steps.version.outputs.version }}.vsix"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$VSIX" --clobber
+          else
+            gh release create "$TAG" "$VSIX" --title "$TAG" --generate-notes
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: autoxai-${{ steps.version.outputs.version }}-vsix
+          path: autoxai-*.vsix
+          if-no-files-found: error

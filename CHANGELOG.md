@@ -6,6 +6,34 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan pe
 
 ## [Unreleased]
 
+### Added
+- **Auto-detect yang lebih lengkap (`src/config/autoDetect.ts`)**:
+  - Memperbarui model semua provider tersimpan, bukan hanya model default; model lama dan
+    baru digabung, unik, diurut, dan model default tetap dipertahankan.
+  - Memeriksa endpoint lokal LM Studio (`127.0.0.1:1234/v1`), llama.cpp (`8080/v1`),
+    vLLM (`8000/v1`), dan Ollama (`11434`), plus `OPENAI_BASE_URL` lokal/kustom.
+  - Membaca key/base URL dari environment variable dan `.env` akar workspace untuk xAI,
+    OpenAI, OpenRouter, DeepSeek, Gemini, dan Anthropic; kandidat dibersihkan API key
+    sebelum dikirim ke webview.
+  - Kandidat yang sudah ada tetap `alreadyExists`/`providerId`; import memperbarui
+    konfigurasi tanpa menghapus API key yang tersimpan.
+- **Orkestra memakai model spesifik (`src/agents/orchestrator.ts`)**:
+  - Plan boleh memuat `providerId` dan `model`; `resolveWorkerTarget` memvalidasi
+    keduanya, memakai model valid, lalu fallback ke provider/model cadangan.
+  - Prompt planner memuat katalog provider/model aktif; `buildPlannerCatalog` menampilkan
+    model chat dan menyensor model non-chat.
+  - Pemilihan worker sekarang mengirim `model` eksplisit ke adapter dan menyaring model
+    gambar/video/audio/embedding/generasi untuk tugas chat. Ini mencegah planner memilih
+    model seperti Qwen-Image untuk tugas teks/kode; model tetap tersimpan dan bisa
+    dipilih manual.
+- **Unit test**: ditambahkan `tests/autoDetect.test.ts` (2 skenario: lokal baru &
+  refresh provider tersimpan) serta memperluas test orkestra untuk model eksplisit,
+  model non-chat, dan fallback. Total **36/36 lulus**.
+
+### Changed
+- Dokumentasi pengembang baru: `doc/DEVELOPMENT.md` (cara tambah provider/model, orkestra,
+  build/rilis VSIX, troubleshooting). README diperbarui dengan link dan jumlah test.
+
 ## [1.5.1] - 2026-12-19
 
 ### Added

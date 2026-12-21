@@ -12,7 +12,8 @@ const testFiles = [
   'tests/backup.test.ts',
   'tests/routing.test.ts',
   'tests/orchestrator.test.ts',
-  'tests/video.test.ts',
+    'tests/autoDetect.test.ts',
+    'tests/video.test.ts',
   'tests/skillsPrompt.test.ts',
 ];
 

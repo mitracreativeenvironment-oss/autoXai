@@ -6,6 +6,7 @@ import type { ApiConfigManager } from '../config/apiConfigManager';
 import { normalizeBaseUrl } from '../config/apiConfigManager';
 import {
   detectProviderConfigs,
+  candidateToProviderInput,
   stripSecretFromCandidate,
   type InternalDetectedCandidate,
 } from '../config/autoDetect';
@@ -1045,7 +1046,9 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
   }
 
   private async handleDetectConfigs(): Promise<void> {
-    this.lastDetected = await detectProviderConfigs(this.configManager.list());
+      this.lastDetected = await detectProviderConfigs(this.configManager.list(), (id) =>
+        this.configManager.getApiKey(id),
+      );
     await this.postMessage({
       type: 'providers:detected',
       candidates: this.lastDetected.map(stripSecretFromCandidate),
@@ -1063,24 +1066,21 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
       return;
     }
     try {
-      await this.configManager.save({
-        label: candidate.label,
-        type: candidate.type,
-        baseUrl: candidate.baseUrl,
-        apiKey: candidate.apiKey,
-        defaultModel: candidate.defaultModel,
-        enabled: true,
-      });
-      this.lastDetected = await detectProviderConfigs(this.configManager.list());
-      await this.postMessage({
-        type: 'providers:detected',
-        candidates: this.lastDetected.map(stripSecretFromCandidate),
-      });
-      await this.postMessage({
-        type: 'providers:notice',
-        level: 'success',
-        message: `Konfigurasi "${candidate.label}" berhasil diimpor ke SecretStorage.`,
-      });
+          await this.configManager.save(candidateToProviderInput(candidate));
+          this.lastDetected = await detectProviderConfigs(this.configManager.list(), (id) =>
+            this.configManager.getApiKey(id),
+          );
+          await this.postMessage({
+            type: 'providers:detected',
+            candidates: this.lastDetected.map(stripSecretFromCandidate),
+          });
+          await this.postMessage({
+            type: 'providers:notice',
+            level: 'success',
+            message: candidate.alreadyExists
+              ? `Konfigurasi "${candidate.label}" berhasil diperbarui.`
+              : `Konfigurasi "${candidate.label}" berhasil diimpor ke SecretStorage.`,
+          });
     } catch (err) {
       await this.postMessage({
         type: 'providers:notice',

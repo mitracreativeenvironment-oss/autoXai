@@ -68,6 +68,8 @@
 
 `autoXai` didistribusikan secara pribadi/internal dalam bentuk file `.vsix` yang dirilis melalui **GitHub Releases** (sesuai Git tag `vX.Y.Z`).
 
+> **Catatan penting:** file `.zip` atau source code dari halaman repository **bukan** VSIX dan tidak bisa dipasang langsung. Paket yang dipakai adalah file `.vsix` yang ter-attach pada halaman Releases; workflow otomatis membangunnya saat tag atau release dibuat.
+
 <!-- AUTOXAI_INSTALL:START -->
 ### Instal melalui VS Code UI
 1. Unduh file `autoxai-1.5.1.vsix` dari [halaman Releases tag `v1.5.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.1).
@@ -98,13 +100,6 @@ code --install-extension autoxai-1.5.1.vsix --force
 | Tag / Release | Tanggal | Paket `.vsix` | Ringkasan |
 | --- | --- | --- | --- |
 | [`v1.5.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.1) *(terbaru)* | 2026-12-19 | `autoxai-1.5.1.vsix` | Tombol `Aktifkan Semua` & `Nonaktifkan Semua` di Tab Skills (`SkillsTab.tsx`, `SkillManager.setAllActive()`), Smart Prompt Budget Guard (`selectRelevantSkillsForPrompt()`) |
-| [`v1.5.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.0) | 2026-12-19 | `autoxai-1.5.0.vsix` | Dukungan Video Kondisional — Analisis Video Pendek (`src/chat/videoHandler.ts`), Native Video Adapter (Gemini) |
-| [`v1.4.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.4.0) | 2026-12-19 | `autoxai-1.4.0.vsix` | Multi-Agent Orchestrator Mode (`src/agents/roles.ts`, `src/agents/orchestrator.ts`), Riset & Pembaca Referensi URL / GitHub (`src/context/urlReader.ts`, `/research`) |
-| [`v1.3.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.3.0) | 2026-12-19 | `autoxai-1.3.0.vsix` | Multimodal Gambar / Screenshot di Chat (`ChatTab.tsx` + 4 Adapter Native), Capability Tags, Role & Smart Conditional Routing (`modelRouter.ts`) |
-| [`v1.2.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.2.0) | 2026-12-19 | `autoxai-1.2.0.vsix` | 240 Skill Dasar Bawaan (`assets/default-skills/`), Pencarian, Filter, & Pagination di Tab Skills |
-| [`v1.1.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.1.0) | 2026-12-19 | `autoxai-1.1.0.vsix` | Backup & Restore Terenkripsi Khusus `autoXai` (`.axbk`), Jawaban default AI lebih netral & rapi |
-| [`v1.0.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.0.1) | 2026-12-19 | `autoxai-1.0.1.vsix` | Keandalan chat & diagnostik error |
-| [`v1.0.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.0.0) | 2026-12-19 | `autoxai-1.0.0.vsix` | Fase 1 — Setup & Fondasi Proyek, Fase 2 — Pengaturan Otomatis API AI & Auto Pindah Model |
 <!-- AUTOXAI_RELEASES:END -->
 
 ---
@@ -113,12 +108,14 @@ code --install-extension autoxai-1.5.1.vsix --force
 
 ```bash
 npm install
-npm test         # 27 unit test otomatis (node:test + esbuild)
+npm test         # 36 unit test otomatis (node:test + esbuild)
 npm run sync:readme  # sinkronkan versi, tag, & tabel release di README.md
 npm run verify   # typecheck (extension + webview), eslint, test, build production
 npm run package  # sync README + verify + kemas file autoxai-X.Y.Z.vsix
 npm run watch    # mode watch saat coding
 ```
+
+Catatan pengembang lengkap: [doc/DEVELOPMENT.md](./doc/DEVELOPMENT.md) — termasuk cara menambah provider/model, cara orkestra memilih model, build/rilis VSIX, dan troubleshooting.
 
 Tekan **`F5`** di VS Code pada folder proyek ini untuk membuka *Extension Development Host* dan mencoba panel `autoXai` di Activity Bar maupun Status Bar.
 
@@ -140,6 +137,7 @@ Tekan **`F5`** di VS Code pada folder proyek ini untuk membuka *Extension Develo
 
 - [doc/PLANNING.md](./doc/PLANNING.md) — Dokumen perencanaan lengkap, arsitektur, roadmap, dan log progres.
 - [doc/PEMBAGIAN_TUGAS.md](./doc/PEMBAGIAN_TUGAS.md) — Pembagian 11 peran lintas Web/Android/Desktop & 4 aturan koordinasi agent.
+- [doc/DEVELOPMENT.md](./doc/DEVELOPMENT.md) — Catatan pengembang: provider/model, orkestra, build/rilis VSIX, troubleshooting.
 - [CHANGELOG.md](./CHANGELOG.md) — Catatan perubahan detail tiap versi.
 - Repositori: https://github.com/mitracreativeenvironment-oss/autoXai
 
