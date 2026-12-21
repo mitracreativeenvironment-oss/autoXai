@@ -85,7 +85,7 @@ export function slugify(value: string, fallback: string): string {
   return slug || fallback;
 }
 
-function sanitizeRootName(rootName: string): string {
+export function sanitizeRootName(rootName: string): string {
   const segments = rootName
     .split(/[\\/]+/)
     .map((segment) => safeSegment(segment, 'output'))

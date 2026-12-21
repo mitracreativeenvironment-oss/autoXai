@@ -82,6 +82,7 @@ const BASE_SYSTEM_PROMPT =
 
 export class ChatController {
   private activeAbort: AbortController | null = null;
+  private videoRequestHandler?: (prompt: string) => void;
 
   constructor(
     public readonly store: ChatStore,
@@ -129,6 +130,26 @@ export class ChatController {
     }
 
     const request = requests[0];
+    if (request.kind === 'video' && this.videoRequestHandler) {
+      const content =
+        'Prompt video sudah siap. Buka Tab Video untuk meninjau prompt, menyesuaikan durasi/resolusi, lalu generate. Chat tidak menunggu proses video.';
+      await this.store.updateMessage(sessionId, assistantMessageId, {
+        content,
+        streaming: false,
+        providerLabel: 'autoXai',
+        model: 'video-tab',
+      });
+      await callbacks.onDone({
+        sessionId,
+        messageId: assistantMessageId,
+        providerLabel: 'autoXai',
+        model: 'video-tab',
+      });
+      await callbacks.onSnapshot();
+      this.videoRequestHandler(request.prompt);
+      return true;
+    }
+
     if (!this.mediaOutputService) {
       const content =
         'Fitur penyiapan output media belum aktif di build ini. Saya bisa bantu menyusun prompt/rencana, tetapi belum bisa membuat folder/file.';
@@ -266,6 +287,12 @@ export class ChatController {
     if (this.activeAbort) {
       this.activeAbort.abort();
     }
+  }
+
+  public setVideoRequestHandler(
+    handler: ((prompt: string) => void) | undefined,
+  ): void {
+    this.videoRequestHandler = handler;
   }
 
   public async sendMessage(

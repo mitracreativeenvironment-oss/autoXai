@@ -10,6 +10,9 @@ import type {
   AppTab,
   HostToWebviewMessage,
   ProvidersSnapshotPayload,
+  VideoBackendStatus,
+  VideoGenerateRequest,
+  VideoJobPayload,
   WebviewToHostMessage,
 } from '../shared/protocol';
 import type {
@@ -23,6 +26,7 @@ import { GitHubTab } from './GitHubTab';
 import { MemoryTab } from './MemoryTab';
 import { ProvidersTab } from './ProvidersTab';
 import { SkillsTab } from './SkillsTab';
+import { VideoTab } from './VideoTab';
 
 const vscode = acquireVsCodeApi();
 
@@ -32,6 +36,7 @@ function postToHost(message: WebviewToHostMessage): void {
 
 const NAV_TABS: Array<{ id: AppTab; label: string }> = [
   { id: 'chat', label: 'Chat' },
+  { id: 'video', label: 'Video' },
   { id: 'providers', label: 'Providers' },
   { id: 'memory', label: 'Memory' },
   { id: 'skills', label: 'Skills' },
@@ -71,6 +76,25 @@ export function App() {
   const [chatNotice, setChatNotice] = useState<{
     level: 'info' | 'success' | 'error';
     message: string;
+  } | null>(null);
+  const [videoJobs, setVideoJobs] = useState<VideoJobPayload[]>([]);
+  const [videoBackend, setVideoBackend] = useState<VideoBackendStatus>({
+    available: false,
+    providerId: null,
+    message: 'Memuat status backend video...',
+  });
+  const [videoNotice, setVideoNotice] = useState<{
+    level: 'info' | 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [pendingVideoPrompt, setPendingVideoPrompt] = useState<string | null>(
+    null,
+  );
+  const [videoPreview, setVideoPreview] = useState<{
+    jobId: string;
+    src: string;
+    fileName: string;
+    mimeType: string;
   } | null>(null);
   const [memorySnapshot, setMemorySnapshot] = useState<TaskMemorySnapshot>({
     workspaceName: null,
@@ -157,6 +181,55 @@ export function App() {
           return;
         case 'chat:notice':
           setChatNotice({ level: msg.level, message: msg.message });
+          return;
+        case 'video:prompt':
+          setPendingVideoPrompt(msg.prompt);
+          setActiveTab('video');
+          vscode.setState({ activeTab: 'video' });
+          return;
+        case 'video:jobs':
+          setVideoJobs(msg.payload.jobs);
+          setVideoBackend(msg.payload.backend);
+          return;
+        case 'video:progress':
+          setVideoJobs((prev) =>
+            prev.map((job) =>
+              job.id === msg.jobId
+                ? {
+                    ...job,
+                    note: msg.message,
+                    updatedAt: new Date().toISOString(),
+                  }
+                : job,
+            ),
+          );
+          return;
+        case 'video:result':
+          setVideoNotice({
+            level:
+              msg.job.status === 'succeeded'
+                ? 'success'
+                : msg.job.status === 'failed'
+                  ? 'error'
+                  : 'info',
+            message:
+              msg.job.status === 'succeeded'
+                ? `Video selesai: ${msg.job.outputPath ?? msg.job.jobRelativeDir}`
+                : msg.job.error ??
+                  msg.job.note ??
+                  `Job video berstatus ${msg.job.status}.`,
+          });
+          return;
+        case 'video:previewResult':
+          setVideoPreview({
+            jobId: msg.jobId,
+            src: msg.src,
+            fileName: msg.fileName,
+            mimeType: msg.mimeType,
+          });
+          return;
+        case 'video:notice':
+          setVideoNotice({ level: msg.level, message: msg.message });
           return;
         case 'memory:snapshot':
           setMemorySnapshot(msg.payload);
@@ -268,6 +341,8 @@ export function App() {
       postToHost({ type: 'providers:load' });
     } else if (tab === 'chat') {
       postToHost({ type: 'chat:load' });
+    } else if (tab === 'video') {
+      postToHost({ type: 'video:load' });
     } else if (tab === 'memory') {
       postToHost({ type: 'memory:load' });
     } else if (tab === 'skills') {
@@ -286,6 +361,39 @@ export function App() {
   const handleDismissSkillsNotice = useCallback(() => setSkillsNotice(null), []);
   const handleDismissGitHubNotice = useCallback(() => setGithubNotice(null), []);
   const handleClearSelectedKeyPath = useCallback(() => setSelectedKeyPath(null), []);
+
+  const handleLoadVideoJobs = useCallback(() => {
+    postToHost({ type: 'video:load' });
+  }, []);
+
+  const handleGenerateVideo = useCallback((input: VideoGenerateRequest) => {
+    postToHost({ type: 'video:generate', input });
+  }, []);
+
+  const handleCancelVideo = useCallback((jobId: string) => {
+    postToHost({ type: 'video:cancel', jobId });
+  }, []);
+
+  const handleOpenVideoJob = useCallback((job: VideoJobPayload) => {
+    postToHost({ type: 'video:open', jobId: job.id });
+  }, []);
+
+  const handleOpenVideoFolder = useCallback((job: VideoJobPayload) => {
+    postToHost({ type: 'video:openFolder', jobId: job.id });
+  }, []);
+
+  const handlePreviewVideo = useCallback((job: VideoJobPayload) => {
+    setVideoPreview(null);
+    postToHost({ type: 'video:preview', jobId: job.id });
+  }, []);
+
+  const handleFromChat = useCallback(() => {
+    postToHost({ type: 'video:fromChat' });
+  }, []);
+
+  const handleConsumePendingVideoPrompt = useCallback(() => {
+    setPendingVideoPrompt(null);
+  }, []);
 
   const handleTestSaved = useCallback((id: string) => {
     setTestingProviderId(id);
@@ -392,6 +500,23 @@ export function App() {
             onToggleSkill={(id, active) =>
               postToHost({ type: 'skills:toggleActive', id, active })
             }
+          />
+        ) : activeTab === 'video' ? (
+          <VideoTab
+            jobs={videoJobs}
+            backend={videoBackend}
+            preview={videoPreview}
+            notice={videoNotice}
+            pendingVideoPrompt={pendingVideoPrompt}
+            onDismissNotice={() => setVideoNotice(null)}
+            onLoadJobs={handleLoadVideoJobs}
+            onGenerate={handleGenerateVideo}
+            onCancel={handleCancelVideo}
+            onOpenJob={handleOpenVideoJob}
+            onOpenFolder={handleOpenVideoFolder}
+            onPreview={handlePreviewVideo}
+            onFromChat={handleFromChat}
+            onConsumePendingVideoPrompt={handleConsumePendingVideoPrompt}
           />
         ) : activeTab === 'memory' ? (
           <MemoryTab

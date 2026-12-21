@@ -1,8 +1,58 @@
 import * as vscode from 'vscode';
 import { ComfyUiImageProvider } from './comfyUiImageProvider';
+import { ComfyUiVideoProvider } from './comfyUiVideoProvider';
 import type { MediaProvider } from './mediaTypes';
 
-export function createMediaProviders(): MediaProvider[] {
+interface WorkflowReadResult {
+  workflow: Record<string, unknown> | null;
+  error?: string;
+}
+
+async function readVideoWorkflow(
+  relativePath: string,
+): Promise<WorkflowReadResult> {
+  const folder = vscode.workspace.workspaceFolders?.[0];
+  if (!folder) {
+    return {
+      workflow: null,
+      error: 'Belum ada workspace folder untuk membaca workflow video.',
+    };
+  }
+
+  const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
+  const segments = normalized.split('/').filter(
+    (segment) => segment && segment !== '.',
+  );
+  if (segments.length === 0 || segments.includes('..')) {
+    return {
+      workflow: null,
+      error: 'Path workflow video harus relatif dan tidak boleh memuat "..".',
+    };
+  }
+
+  try {
+    const bytes = await vscode.workspace.fs.readFile(
+      vscode.Uri.joinPath(folder.uri, ...segments),
+    );
+    const parsed = JSON.parse(Buffer.from(bytes).toString('utf8')) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {
+        workflow: null,
+        error: 'Workflow video harus berupa JSON object (bukan array atau primitif).',
+      };
+    }
+    return { workflow: parsed as Record<string, unknown> };
+  } catch (err) {
+    return {
+      workflow: null,
+      error: `Workflow video tidak dapat dibaca: ${
+        err instanceof Error ? err.message : 'kesalahan tidak diketahui'
+      }`,
+    };
+  }
+}
+
+export async function createMediaProviders(): Promise<MediaProvider[]> {
   const comfy = vscode.workspace.getConfiguration('autoxai.media.comfyui');
   const enabled = comfy.get<boolean>('enabled', true);
   if (!enabled) {
@@ -11,9 +61,25 @@ export function createMediaProviders(): MediaProvider[] {
 
   const baseUrl = comfy.get<string>('baseUrl', 'http://127.0.0.1:8188');
   const checkpoint = comfy.get<string>('checkpoint', '');
-  if (!checkpoint.trim()) {
-    return [];
+  const providers: MediaProvider[] = [];
+
+  if (checkpoint.trim()) {
+    providers.push(new ComfyUiImageProvider({ baseUrl, checkpoint }));
   }
 
-  return [new ComfyUiImageProvider({ baseUrl, checkpoint })];
+  const video = vscode.workspace.getConfiguration('autoxai.media.video');
+  const videoEnabled = video.get<boolean>('enabled', true);
+  const workflowPath = video.get<string>('workflowPath', '').trim();
+  if (videoEnabled && workflowPath) {
+    const read = await readVideoWorkflow(workflowPath);
+    providers.push(
+      new ComfyUiVideoProvider({
+        baseUrl,
+        workflow: read.workflow,
+        workflowError: read.error,
+      }),
+    );
+  }
+
+  return providers;
 }

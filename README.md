@@ -65,9 +65,25 @@
 ### 8. Output Media & Penyiapan Folder
 - Perintah gambar/video/lagu terdeteksi otomatis (`/image`, `/video`, `/lagu`, `/song`), atau dengan kata kunci seperti "buatkan gambar", "buatkan video", "nyanyi lagu".
 - Folder output relatif workspace, default `autoXai-outputs/YYYY-MM-DD/...`, dikonfigurasi lewat **`autoxai.outputDir`**.
-- Setiap job memakai `manifest.json` dan `request.txt`; path final yang diharapkan `final.png`, `final.mp4`, atau `final.mp3`.
+- Setiap job memakai `manifest.json` dan `request.txt`; path final yang diharapkan `final.png`, `final.mp4`, atau `final.mp3`. Untuk video ComfyUI, nama final mengikuti ekstensi output provider (mis. `final.mp4`, `final.webm`, `final.mov`, atau `final.mkv`).
 - Penyiapan memakai API file system VS Code (`vscode.workspace.fs`), bukan terminal, sehingga otomatis mengikuti Workspace Trust, workspace aktif, dan izin file system yang ada. Jika ditolak, pesan error ditampilkan dan tidak ada fallback ke lokasi lain.
-- Catatan versi ini belum ada adapter backend generasi gambar/video/lagu; folder dan manifest disiapkan, tetapi file final belum dibuat. Model teks seperti LM Studio tidak bisa menghasilkan gambar/video/audio oleh sendirinya.
+- Adapter ComfyUI untuk gambar memakai `autoxai.media.comfyui.checkpoint`; adapter video memakai workflow API JSON pada **`autoxai.media.video.workflowPath`**. Workflow video dapat memakai penanda `{{prompt}}`, `{{negative_prompt}}`, `{{seed}}`, `{{width}}`, `{{height}}`, `{{duration}}`, dan/atau `{{fps}}`.
+- Model teks seperti LM Studio tidak bisa menghasilkan gambar/video/audio oleh sendirinya. Jika belum ada backend yang mendukung kemampuan tersebut, job tetap tercatat dengan status `blocked_no_backend` dan folder job disimpan.
+
+### 9. Video Studio (Tab Video)
+- **Prompt dari Chat atau prompt video langsung**: tab mengambil pesan chat terbaru yang meminta video, atau menerima prompt manual.
+- **Preview/player native** untuk hasil video (`<video>` dengan kontrol native), plus tombol **Buka Video** dan **Buka Folder** untuk job yang sudah selesai.
+- **Histori job video** (status, prompt, path output, ukuran, error/note) dan pembaruan otomatis saat ada job berjalan.
+- **Pengaturan dasar**: durasi, FPS, resolusi, seed, dan negative prompt; generasi ditahan bila backend video belum tersedia.
+- **Cancel** yang dikirim ke provider/backend, dengan status ditinjau ulang setelah permintaan cancel.
+- Fitur ini adalah *preview/control/history*, bukan timeline editor penuh; panel webview berjalan di dalam sidebar VS Code dan jalur preview memakai `vscode.asWebviewUri`.
+- Jalur preview memakai `localResourceRoots` workspace, sehingga file video di workspace bisa ditampilkan tanpa mempublikasikan folder workspace.
+
+#### Pengaturan Video
+- `autoxai.media.video.enabled` — aktif/nonaktifkan adaptor video ComfyUI.
+- `autoxai.media.video.workflowPath` — path relatif workspace ke file API workflow JSON ComfyUI. Jika kosong, tab Video akan menunjukkan status `blocked_no_backend` dan job tetap tercatat, tetapi file final tidak dibuat.
+- `autoxai.media.comfyui.baseUrl` dan `autoxai.media.comfyui.enabled` mengatur koneksi/aktivasi server ComfyUI yang dipakai gambar dan video.
+- Workflow video harus mendukung penanda di atas. Jika placeholder tidak terpakai, nilai yang bersangkutan tetap tidak diganti; pastikan node dalam workflow menerima parameter yang relevan.
 
 ---
 

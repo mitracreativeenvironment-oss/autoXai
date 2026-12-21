@@ -22,6 +22,17 @@ export interface MediaGenerateOptions {
   cfg: number;
   seed: number;
   timeoutMs: number;
+  durationSeconds?: number;
+  fps?: number;
+  aspectRatio?: string;
+  negativePrompt?: string;
+}
+
+export interface MediaStartResult {
+  jobRelativeDir: string;
+  jobId: string;
+  status: 'running' | 'blocked_no_backend';
+  message: string;
 }
 
 export interface MediaProvider {

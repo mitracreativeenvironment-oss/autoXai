@@ -29,7 +29,7 @@ import type {
   WorkspaceScanReport,
 } from './workspace';
 
-export type AppTab = 'chat' | 'providers' | 'memory' | 'skills' | 'github';
+export type AppTab = 'chat' | 'video' | 'providers' | 'memory' | 'skills' | 'github';
 
 export interface AppStatusPayload {
   version: string;
@@ -42,6 +42,49 @@ export interface AppStatusPayload {
   activeProviderLabel: string | null;
   activeModel: string | null;
   isFallbackActive: boolean;
+}
+
+export type VideoJobStatus =
+  | 'blocked_no_backend'
+  | 'running'
+  | 'succeeded'
+  | 'failed'
+  | 'canceled';
+
+export interface VideoJobPayload {
+  id: string;
+  jobRelativeDir: string;
+  prompt: string;
+  createdAt: string;
+  updatedAt?: string;
+  status: VideoJobStatus;
+  provider?: string;
+  outputPath?: string;
+  mimeType?: string;
+  bytes?: number;
+  error?: string;
+  note?: string;
+}
+
+export interface VideoBackendStatus {
+  available: boolean;
+  providerId: string | null;
+  message: string;
+}
+
+export interface VideoJobsPayload {
+  jobs: VideoJobPayload[];
+  backend: VideoBackendStatus;
+}
+
+export interface VideoGenerateRequest {
+  prompt: string;
+  negativePrompt: string;
+  width: number;
+  height: number;
+  durationSeconds: number;
+  fps: number;
+  seed: number;
 }
 
 export interface ProvidersSnapshotPayload {
@@ -121,7 +164,14 @@ export type WebviewToHostMessage =
   | { type: 'github:scanSshDir' }
   | { type: 'github:browsePrivateKey' }
   | { type: 'github:gitAction'; id: string; action: 'clone' | 'fetch' | 'pull' | 'push' }
-  | { type: 'github:openDeployKeysPage'; repoUrl: string };
+    | { type: 'github:openDeployKeysPage'; repoUrl: string }
+    | { type: 'video:load' }
+    | { type: 'video:generate'; input: VideoGenerateRequest }
+    | { type: 'video:cancel'; jobId: string }
+    | { type: 'video:open'; jobId: string }
+    | { type: 'video:openFolder'; jobId: string }
+    | { type: 'video:preview'; jobId: string }
+    | { type: 'video:fromChat' };
 
 export type HostToWebviewMessage =
   | { type: 'status'; payload: AppStatusPayload }
@@ -180,4 +230,16 @@ export type HostToWebviewMessage =
   | { type: 'github:discoveredKeys'; keys: DiscoveredSshKey[] }
   | { type: 'github:selectedKeyPath'; path: string }
   | { type: 'github:busy'; id: string | null; action: string | null }
-  | { type: 'github:notice'; level: 'info' | 'success' | 'error'; message: string };
+  | { type: 'github:notice'; level: 'info' | 'success' | 'error'; message: string }
+  | { type: 'video:prompt'; prompt: string }
+  | { type: 'video:jobs'; payload: VideoJobsPayload }
+  | { type: 'video:progress'; jobId: string; message: string; stage?: string }
+  | { type: 'video:result'; job: VideoJobPayload }
+  | {
+      type: 'video:previewResult';
+      jobId: string;
+      src: string;
+      fileName: string;
+      mimeType: string;
+    }
+  | { type: 'video:notice'; level: 'info' | 'success' | 'error'; message: string };

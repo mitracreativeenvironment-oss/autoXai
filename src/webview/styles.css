@@ -1054,3 +1054,179 @@ body {
   color: var(--vscode-foreground);
   font-size: 11px;
 }
+
+
+/* Video Studio */
+.video-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.video-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.video-preview-card,
+.video-panel {
+  min-width: 0;
+}
+
+.video-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.video-player {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  background: #000;
+  border-radius: 4px;
+}
+
+.video-preview-empty {
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 18px;
+  text-align: center;
+  border: 1px dashed var(--vscode-panel-border);
+  border-radius: 4px;
+  background: var(--vscode-sideBar-background);
+}
+
+.video-preview-icon {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.video-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+  word-break: break-word;
+}
+
+.video-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.video-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.video-mode-row {
+  display: flex;
+  gap: 4px;
+}
+
+.video-mode-row .mini-btn.active {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  border-color: var(--vscode-button-background);
+}
+
+.video-chat-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.video-prompt-preview {
+  padding: 8px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 4px;
+  background: var(--vscode-sideBar-background);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.video-field-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.video-job-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.video-job {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  appearance: none;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 4px;
+  padding: 7px 8px;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  font-family: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.video-job:hover {
+  border-color: var(--vscode-focusBorder);
+}
+
+.video-job.active {
+  border-color: var(--vscode-focusBorder);
+  box-shadow: inset 0 0 0 1px var(--vscode-focusBorder);
+}
+
+.video-job-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.video-job-prompt {
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.video-job-meta {
+  font-size: 10px;
+  color: var(--vscode-descriptionForeground);
+  word-break: break-all;
+}
+
+.video-job-error {
+  font-size: 10px;
+  color: var(--vscode-errorForeground, #f14c4c);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 760px) {
+  .video-studio,
+  .video-field-row {
+    grid-template-columns: 1fr;
+  }
+}

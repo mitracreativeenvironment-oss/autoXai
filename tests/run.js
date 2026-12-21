@@ -22,6 +22,7 @@ const testFiles = [
   'tests/mediaOutputService.test.ts',
   'tests/mediaGenerationService.test.ts',
   'tests/comfyUiImageProvider.test.ts',
+  'tests/comfyUiVideoProvider.test.ts',
 ];
 
 const outDir = join(__dirname, '..', 'dist-test');

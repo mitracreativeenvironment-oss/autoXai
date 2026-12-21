@@ -32,7 +32,7 @@ function syncStatusBar(
   });
 }
 
-export function activate(context: vscode.ExtensionContext): void {
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const configManager = new ApiConfigManager(context);
   const failoverManager = new ModelFailoverManager(configManager, context.globalState);
   const workspaceScanner = new WorkspaceScanner();
@@ -56,7 +56,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const mediaOutputService = new MediaOutputService();
   const mediaGenerationService = new MediaGenerationService(
     mediaOutputService,
-    createMediaProviders(),
+    await createMediaProviders(),
   );
   const chatController = new ChatController(
     chatStore,
@@ -78,7 +78,12 @@ export function activate(context: vscode.ExtensionContext): void {
     memoryStore,
     skillManager,
     githubManager,
+    mediaGenerationService,
+    mediaOutputService,
   );
+  chatController.setVideoRequestHandler((prompt) => {
+    void mainViewProvider.openVideoPrompt(prompt);
+  });
 
   const refreshAll = () => {
     syncStatusBar(statusBar, configManager, failoverManager);

@@ -40,12 +40,41 @@ import type {
 } from '../shared/github';
 import type { SkillInput, WorkspaceScanReport } from '../shared/workspace';
 import type { SkillManager } from '../skills/skillManager';
+import type { MediaGenerationService } from '../media/mediaGenerationService';
+import type { MediaOutputService } from '../chat/mediaOutputService';
+import type { MediaManifest } from '../chat/mediaOutput';
+import { detectMediaRequests } from '../chat/mediaRequest';
+import type {
+  VideoBackendStatus,
+  VideoJobPayload,
+  VideoJobsPayload,
+} from '../shared/protocol';
+
+function toVideoJobPayload(manifest: MediaManifest): VideoJobPayload {
+  const output = manifest.outputs?.[0];
+  return {
+    id: manifest.id,
+    jobRelativeDir: manifest.jobDir,
+    prompt: manifest.prompt,
+    createdAt: manifest.createdAt,
+    updatedAt: manifest.updatedAt,
+    status: manifest.status,
+    provider: manifest.provider,
+    outputPath: output?.path,
+    mimeType: output?.mimeType,
+    bytes: output?.bytes,
+    error: manifest.error,
+    note: manifest.note,
+  };
+}
 
 export class MainViewProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = 'autoxai.mainView';
 
   private view?: vscode.WebviewView;
   private pendingTab?: AppTab;
+  private pendingVideoPrompt: string | null = null;
+  private readonly videoAborts = new Map<string, AbortController>();
   private lastDetected: InternalDetectedCandidate[] = [];
 
   constructor(
@@ -57,6 +86,8 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
     private readonly memoryStore: TaskMemoryStore,
     private readonly skillManager: SkillManager,
     private readonly githubManager: GitHubDeployKeyManager,
+    private readonly mediaGenerationService: MediaGenerationService,
+    private readonly mediaOutputService: MediaOutputService,
   ) {}
 
   public resolveWebviewView(webviewView: vscode.WebviewView): void {
@@ -67,10 +98,17 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
       localResourceRoots: [
         vscode.Uri.joinPath(this.context.extensionUri, 'dist'),
         vscode.Uri.joinPath(this.context.extensionUri, 'media'),
+        ...(vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri),
       ],
     };
 
     webviewView.webview.html = this.getHtmlForWebview(webviewView.webview);
+
+    if (this.pendingVideoPrompt) {
+      const prompt = this.pendingVideoPrompt;
+      this.pendingVideoPrompt = null;
+      void this.postMessage({ type: 'video:prompt', prompt });
+    }
 
     const messageDisposable = webviewView.webview.onDidReceiveMessage(
       (message: WebviewToHostMessage) => {
@@ -127,6 +165,38 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
       onNotice: (level, text) =>
         this.postMessage({ type: 'chat:notice', level, message: text }),
     });
+  }
+
+  public async openVideoPrompt(prompt: string): Promise<void> {
+    this.pendingVideoPrompt = prompt;
+    this.pendingTab = 'video';
+    await vscode.commands.executeCommand(`${MainViewProvider.viewType}.focus`);
+    if (this.view) {
+      await this.postMessage({ type: 'video:prompt', prompt });
+      this.pendingTab = undefined;
+    }
+  }
+
+  public async pushVideoSnapshot(): Promise<void> {
+    try {
+      const manifests = await this.mediaOutputService.listJobs('video', 20);
+      const backend = await this.mediaGenerationService.getBackendStatus();
+      const payload: VideoJobsPayload = {
+        jobs: manifests.map(toVideoJobPayload),
+        backend,
+      };
+      await this.postMessage({ type: 'video:jobs', payload });
+      return;
+    } catch (err) {
+      const backend: VideoBackendStatus = {
+        available: false,
+        providerId: null,
+        message: `Gagal membaca riwayat video: ${
+          err instanceof Error ? err.message : 'kesalahan tidak diketahui'
+        }`,
+      };
+      await this.postMessage({ type: 'video:jobs', payload: { jobs: [], backend } });
+    }
   }
 
   public async pushStatus(): Promise<void> {
@@ -192,6 +262,7 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
         await this.pushMemorySnapshot();
         await this.pushSkillsSnapshot();
         await this.pushGitHubSnapshot();
+        await this.pushVideoSnapshot();
         if (message.type === 'ready' && this.pendingTab) {
           await this.postMessage({ type: 'navigateTab', tab: this.pendingTab });
           this.pendingTab = undefined;
@@ -343,6 +414,154 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
       }
       case 'chat:stop': {
         this.chatController.stop();
+        return;
+      }
+      case 'video:load': {
+        await this.pushVideoSnapshot();
+        return;
+      }
+      case 'video:generate': {
+        const controller = new AbortController();
+        let currentJobId = '';
+        try {
+          const handle = await this.mediaGenerationService.start(
+            { kind: 'video', prompt: message.input.prompt },
+            {
+              width: message.input.width,
+              height: message.input.height,
+              steps: 20,
+              cfg: 6,
+              seed: message.input.seed,
+              timeoutMs: 300000,
+              durationSeconds: message.input.durationSeconds,
+              fps: message.input.fps,
+              negativePrompt: message.input.negativePrompt,
+            },
+            controller.signal,
+            (_result) => {
+              if (currentJobId) {
+                this.videoAborts.delete(currentJobId);
+              }
+              void this.pushVideoSnapshot();
+            },
+          );
+          currentJobId = handle.jobId;
+          this.videoAborts.set(handle.jobId, controller);
+          await this.pushVideoSnapshot();
+          if (handle.status !== 'running') {
+            await this.postMessage({
+              type: 'video:notice',
+              level: 'error',
+              message: handle.message,
+            });
+          }
+        } catch (err) {
+          this.videoAborts.delete(currentJobId);
+          await this.postMessage({
+            type: 'video:notice',
+            level: 'error',
+            message:
+              err instanceof Error ? err.message : 'Gagal memulai video.',
+          });
+          await this.pushVideoSnapshot();
+        }
+        return;
+      }
+      case 'video:cancel': {
+        const controller = this.videoAborts.get(message.jobId);
+        if (!controller) {
+          await this.postMessage({
+            type: 'video:notice',
+            level: 'info',
+            message: 'Job tidak aktif atau sudah selesai; tidak ada yang perlu dibatalkan.',
+          });
+          return;
+        }
+        controller.abort();
+        await this.postMessage({
+          type: 'video:notice',
+          level: 'info',
+          message:
+            'Permintaan cancel dikirim. Job berhenti bila provider/backend mendukung; tunggu statusnya berubah.',
+        });
+        await this.pushVideoSnapshot();
+        return;
+      }
+      case 'video:open': {
+        await this.openVideoJob(message.jobId, false);
+        return;
+      }
+      case 'video:openFolder': {
+        await this.openVideoJob(message.jobId, true);
+        return;
+      }
+      case 'video:preview': {
+        const manifest = await this.findVideoManifest(message.jobId);
+        const output = manifest?.outputs?.[0];
+        if (!manifest || !output) {
+          await this.postMessage({
+            type: 'video:notice',
+            level: 'error',
+            message: 'Job video ini belum punya file output.',
+          });
+          return;
+        }
+        const folder = vscode.workspace.workspaceFolders?.[0];
+        if (!folder) {
+          await this.postMessage({
+            type: 'video:notice',
+            level: 'error',
+            message: 'Belum ada workspace folder untuk pratinjau video.',
+          });
+          return;
+        }
+        const webview = this.view;
+        if (!webview) {
+          return;
+        }
+        const uri = vscode.Uri.joinPath(
+          folder.uri,
+          ...manifest.jobDir.split('/'),
+          ...output.path.split('/'),
+        );
+        const src = webview.webview.asWebviewUri(uri).toString();
+        await this.postMessage({
+          type: 'video:previewResult',
+          jobId: message.jobId,
+          src,
+          fileName: output.path,
+          mimeType: output.mimeType,
+        });
+        return;
+      }
+      case 'video:fromChat': {
+        const snapshot = this.chatController.store.getSnapshot(false);
+        const messages = snapshot.activeSession?.messages ?? [];
+        const latest = [...messages]
+          .reverse()
+          .find(
+            (message) =>
+              message.role === 'user' &&
+              detectMediaRequests(message.content).some(
+                (request) => request.kind === 'video',
+              ),
+          );
+        if (!latest) {
+          await this.postMessage({
+            type: 'video:notice',
+            level: 'error',
+            message:
+              'Belum ada pesan chat dengan permintaan video. Kirim dulu permintaan video di Chat, lalu coba lagi.',
+          });
+          return;
+        }
+        const request = detectMediaRequests(latest.content).find(
+          (item) => item.kind === 'video',
+        );
+        if (!request) {
+          return;
+        }
+        await this.openVideoPrompt(request.prompt);
         return;
       }
       case 'chat:searchFiles': {
@@ -1088,6 +1307,50 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
         message: err instanceof Error ? err.message : 'Gagal mengimpor konfigurasi.',
       });
     }
+  }
+
+  private async findVideoManifest(
+    jobId: string,
+  ): Promise<MediaManifest | undefined> {
+    const manifests = await this.mediaOutputService.listJobs('video', 100);
+    return manifests.find((manifest) => manifest.id === jobId);
+  }
+
+  private async openVideoJob(jobId: string, openFolder: boolean): Promise<void> {
+    const manifest = await this.findVideoManifest(jobId);
+    if (!manifest) {
+      await this.postMessage({
+        type: 'video:notice',
+        level: 'error',
+        message: 'Job video tidak ditemukan.',
+      });
+      return;
+    }
+
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder) {
+      await this.postMessage({
+        type: 'video:notice',
+        level: 'error',
+        message: 'Belum ada workspace folder untuk membuka job.',
+      });
+      return;
+    }
+
+    const jobUri = vscode.Uri.joinPath(
+      folder.uri,
+      ...manifest.jobDir.split('/'),
+    );
+    if (openFolder) {
+      await vscode.commands.executeCommand('vscode.open', jobUri);
+      return;
+    }
+
+    const output = manifest.outputs?.[0];
+    const target = output
+      ? vscode.Uri.joinPath(jobUri, ...output.path.split('/'))
+      : jobUri;
+    await vscode.commands.executeCommand('vscode.open', target);
   }
 
   private async postMessage(message: HostToWebviewMessage): Promise<void> {

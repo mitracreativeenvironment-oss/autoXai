@@ -39,6 +39,26 @@ class FakeImageProvider implements MediaProvider {
   }
 }
 
+class FakeVideoProvider implements MediaProvider {
+  public readonly id = 'fake-video';
+  public readonly capabilities: MediaKind[] = ['video'];
+
+  public async isReady(): Promise<boolean> {
+    return true;
+  }
+
+  public async generate(
+    job: MediaJobContext,
+    _options: MediaGenerateOptions,
+  ): Promise<MediaArtifact> {
+    return {
+      fileName: 'final.mp4',
+      mimeType: 'video/mp4',
+      bytes: Buffer.from(`fake-video:${job.prompt}`),
+    };
+  }
+}
+
 function workspaceUri(parts: string[]): vscode.Uri {
   return vscode.Uri.joinPath(vscode.Uri.file('/workspace'), ...parts);
 }
@@ -100,6 +120,39 @@ describe('media generation service', () => {
       workspaceUri(result.jobRelativeDir.split('/').concat(['final.png'])),
     );
     assert.equal(finalBytes.length, 4);
+  });
+
+  it('writes the final video and marks the manifest succeeded', async () => {
+    const service = new MediaGenerationService(
+      new MediaOutputService(),
+      [new FakeVideoProvider()],
+    );
+    const result = await service.generate({
+      kind: 'video',
+      prompt: 'iklan 5 detik untuk produk lokal',
+    });
+
+    assert.equal(result.generated, true);
+    assert.equal(result.status, 'succeeded');
+    assert.equal(result.providerId, 'fake-video');
+    assert.match(result.outputPath ?? '', /\/final\.mp4$/);
+
+    const manifest = JSON.parse(
+      Buffer.from(
+        await vscode.workspace.fs.readFile(
+          workspaceUri(result.jobRelativeDir.split('/').concat(['manifest.json'])),
+        ),
+      ).toString('utf8'),
+    );
+    assert.equal(manifest.status, 'succeeded');
+    assert.equal(manifest.provider, 'fake-video');
+    assert.equal(manifest.outputs?.[0]?.path, 'final.mp4');
+    assert.equal(manifest.outputs?.[0]?.bytes, Buffer.byteLength(`fake-video:iklan 5 detik untuk produk lokal`));
+
+    const finalBytes = await vscode.workspace.fs.readFile(
+      workspaceUri(result.jobRelativeDir.split('/').concat(['final.mp4'])),
+    );
+    assert.equal(finalBytes.length, Buffer.byteLength(`fake-video:iklan 5 detik untuk produk lokal`));
   });
 
   it('fails without writing a final file when the provider is unavailable', async () => {

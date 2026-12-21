@@ -5,6 +5,7 @@ import type { MediaKind } from './mediaRequest';
 import {
   buildMediaManifest,
   planMediaJob,
+  sanitizeRootName,
   uniqueJobBaseName,
   type MediaManifest,
 } from './mediaOutput';
@@ -151,6 +152,97 @@ export class MediaOutputService {
   public async readManifest(jobUri: vscode.Uri): Promise<MediaManifest> {
     const bytes = await vscode.workspace.fs.readFile(jobUri);
     return JSON.parse(Buffer.from(bytes).toString('utf8')) as MediaManifest;
+  }
+
+  public async listJobs(kind: MediaKind, limit = 20): Promise<MediaManifest[]> {
+    const folder = await this.resolveRootFolder();
+    const rootName =
+      vscode.workspace.getConfiguration('autoxai').get<string>(
+        'outputDir',
+        'autoXai-outputs',
+      ) ?? 'autoXai-outputs';
+    const rootUri = vscode.Uri.joinPath(
+      folder.uri,
+      ...sanitizeRootName(rootName).split('/'),
+    );
+
+    let rootEntries: Array<[string, vscode.FileType]>;
+    try {
+      rootEntries = await vscode.workspace.fs.readDirectory(rootUri);
+    } catch {
+      return [];
+    }
+
+    const manifests: MediaManifest[] = [];
+    for (const [dateName, dateType] of rootEntries) {
+      if (dateType !== vscode.FileType.Directory) {
+        continue;
+      }
+      const dateUri = vscode.Uri.joinPath(rootUri, dateName);
+      let jobEntries: Array<[string, vscode.FileType]>;
+      try {
+        jobEntries = await vscode.workspace.fs.readDirectory(dateUri);
+      } catch {
+        continue;
+      }
+      for (const [jobName, jobType] of jobEntries) {
+        if (jobType !== vscode.FileType.Directory) {
+          continue;
+        }
+        try {
+          const manifest = await this.readManifest(
+            vscode.Uri.joinPath(dateUri, jobName, 'manifest.json'),
+          );
+          if (manifest.kind === kind) {
+            manifests.push(manifest);
+          }
+        } catch {
+          // Folder job yang manifest-nya rusak diabaikan saat daftar riwayat.
+        }
+      }
+    }
+
+    manifests.sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+    return manifests.slice(0, limit);
+  }
+
+  public async markRunning(job: MediaJob, message: string): Promise<void> {
+    const manifest = await this.readManifest(job.manifestUri);
+    const updated: MediaManifest = {
+      ...manifest,
+      status: 'running',
+      updatedAt: new Date().toISOString(),
+      note: message,
+      error: undefined,
+    };
+    await this.writeManifest(job.manifestUri, updated);
+    job.manifest = updated;
+  }
+
+  public async updateProgress(job: MediaJob, message: string): Promise<void> {
+    const manifest = await this.readManifest(job.manifestUri);
+    const updated: MediaManifest = {
+      ...manifest,
+      status: 'running',
+      updatedAt: new Date().toISOString(),
+      note: message,
+      error: undefined,
+    };
+    await this.writeManifest(job.manifestUri, updated);
+    job.manifest = updated;
+  }
+
+  public async markCanceled(job: MediaJob, message: string): Promise<void> {
+    const manifest = await this.readManifest(job.manifestUri);
+    const updated: MediaManifest = {
+      ...manifest,
+      status: 'canceled',
+      updatedAt: new Date().toISOString(),
+      note: message,
+      error: undefined,
+    };
+    await this.writeManifest(job.manifestUri, updated);
+    job.manifest = updated;
   }
 
   public async writeManifest(
