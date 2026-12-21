@@ -24,6 +24,7 @@ export interface MediaGenerateOptions {
   timeoutMs: number;
   durationSeconds?: number;
   fps?: number;
+  sampleRate?: number;
   aspectRatio?: string;
   negativePrompt?: string;
 }

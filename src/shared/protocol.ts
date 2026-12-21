@@ -29,7 +29,7 @@ import type {
   WorkspaceScanReport,
 } from './workspace';
 
-export type AppTab = 'chat' | 'video' | 'providers' | 'memory' | 'skills' | 'github';
+export type AppTab = 'chat' | 'video' | 'audio' | 'providers' | 'memory' | 'skills' | 'github';
 
 export interface AppStatusPayload {
   version: string;
@@ -85,6 +85,49 @@ export interface VideoGenerateRequest {
   durationSeconds: number;
   fps: number;
   seed: number;
+}
+
+export type AudioJobStatus =
+  | 'blocked_no_backend'
+  | 'running'
+  | 'succeeded'
+  | 'failed'
+  | 'canceled';
+
+export interface AudioJobPayload {
+  id: string;
+  jobRelativeDir: string;
+  prompt: string;
+  createdAt: string;
+  updatedAt?: string;
+  status: AudioJobStatus;
+  provider?: string;
+  outputPath?: string;
+  mimeType?: string;
+  bytes?: number;
+  error?: string;
+  note?: string;
+}
+
+export interface AudioBackendStatus {
+  available: boolean;
+  providerId: string | null;
+  message: string;
+}
+
+export interface AudioJobsPayload {
+  jobs: AudioJobPayload[];
+  backend: AudioBackendStatus;
+}
+
+export interface AudioGenerateRequest {
+  prompt: string;
+  negativePrompt: string;
+  durationSeconds: number;
+  sampleRate: number;
+  seed: number;
+  steps: number;
+  cfg: number;
 }
 
 export interface ProvidersSnapshotPayload {
@@ -171,7 +214,14 @@ export type WebviewToHostMessage =
     | { type: 'video:open'; jobId: string }
     | { type: 'video:openFolder'; jobId: string }
     | { type: 'video:preview'; jobId: string }
-    | { type: 'video:fromChat' };
+    | { type: 'video:fromChat' }
+    | { type: 'audio:load' }
+    | { type: 'audio:generate'; input: AudioGenerateRequest }
+    | { type: 'audio:cancel'; jobId: string }
+    | { type: 'audio:open'; jobId: string }
+    | { type: 'audio:openFolder'; jobId: string }
+    | { type: 'audio:preview'; jobId: string }
+    | { type: 'audio:fromChat' };
 
 export type HostToWebviewMessage =
   | { type: 'status'; payload: AppStatusPayload }
@@ -242,4 +292,16 @@ export type HostToWebviewMessage =
       fileName: string;
       mimeType: string;
     }
-  | { type: 'video:notice'; level: 'info' | 'success' | 'error'; message: string };
+  | { type: 'video:notice'; level: 'info' | 'success' | 'error'; message: string }
+  | { type: 'audio:prompt'; prompt: string }
+  | { type: 'audio:jobs'; payload: AudioJobsPayload }
+  | { type: 'audio:progress'; jobId: string; message: string; stage?: string }
+  | { type: 'audio:result'; job: AudioJobPayload }
+  | {
+      type: 'audio:previewResult';
+      jobId: string;
+      src: string;
+      fileName: string;
+      mimeType: string;
+    }
+  | { type: 'audio:notice'; level: 'info' | 'success' | 'error'; message: string };

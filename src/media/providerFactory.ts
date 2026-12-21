@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { ComfyUiImageProvider } from './comfyUiImageProvider';
+import { ComfyUiAudioProvider } from './comfyUiAudioProvider';
 import { ComfyUiVideoProvider } from './comfyUiVideoProvider';
 import type { MediaProvider } from './mediaTypes';
 
@@ -8,14 +9,15 @@ interface WorkflowReadResult {
   error?: string;
 }
 
-async function readVideoWorkflow(
+async function readWorkflow(
+  kind: 'video' | 'audio',
   relativePath: string,
 ): Promise<WorkflowReadResult> {
   const folder = vscode.workspace.workspaceFolders?.[0];
   if (!folder) {
     return {
       workflow: null,
-      error: 'Belum ada workspace folder untuk membaca workflow video.',
+      error: `Belum ada workspace folder untuk membaca workflow ${kind}.`,
     };
   }
 
@@ -26,7 +28,7 @@ async function readVideoWorkflow(
   if (segments.length === 0 || segments.includes('..')) {
     return {
       workflow: null,
-      error: 'Path workflow video harus relatif dan tidak boleh memuat "..".',
+      error: `Path workflow ${kind} harus relatif dan tidak boleh memuat "..".`,
     };
   }
 
@@ -38,14 +40,14 @@ async function readVideoWorkflow(
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return {
         workflow: null,
-        error: 'Workflow video harus berupa JSON object (bukan array atau primitif).',
+        error: `Workflow ${kind} harus berupa JSON object (bukan array atau primitif).`,
       };
     }
     return { workflow: parsed as Record<string, unknown> };
   } catch (err) {
     return {
       workflow: null,
-      error: `Workflow video tidak dapat dibaca: ${
+      error: `Workflow ${kind} tidak dapat dibaca: ${
         err instanceof Error ? err.message : 'kesalahan tidak diketahui'
       }`,
     };
@@ -71,9 +73,23 @@ export async function createMediaProviders(): Promise<MediaProvider[]> {
   const videoEnabled = video.get<boolean>('enabled', true);
   const workflowPath = video.get<string>('workflowPath', '').trim();
   if (videoEnabled && workflowPath) {
-    const read = await readVideoWorkflow(workflowPath);
+    const read = await readWorkflow('video', workflowPath);
     providers.push(
       new ComfyUiVideoProvider({
+        baseUrl,
+        workflow: read.workflow,
+        workflowError: read.error,
+      }),
+    );
+  }
+
+  const audio = vscode.workspace.getConfiguration('autoxai.media.audio');
+  const audioEnabled = audio.get<boolean>('enabled', true);
+  const audioWorkflowPath = audio.get<string>('workflowPath', '').trim();
+  if (audioEnabled && audioWorkflowPath) {
+    const read = await readWorkflow('audio', audioWorkflowPath);
+    providers.push(
+      new ComfyUiAudioProvider({
         baseUrl,
         workflow: read.workflow,
         workflowError: read.error,

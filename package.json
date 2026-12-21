@@ -2,7 +2,7 @@
   "name": "autoxai",
   "displayName": "autoXai",
   "description": "Pengaturan otomatis API AI (CRUD + failover), AI Chat, Smart Memory (.autoxai/), Skill AI, dan koneksi GitHub berbasis Deploy Key.",
-  "version": "1.5.4",
+  "version": "1.6.0",
   "publisher": "mitracreativeenvironment-oss",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
@@ -163,7 +163,7 @@
         "autoxai.media.comfyui.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Aktifkan adaptor ComfyUI untuk pembuatan gambar dan video."
+          "description": "Aktifkan adaptor ComfyUI untuk pembuatan gambar, video, dan lagu."
         },
         "autoxai.media.comfyui.baseUrl": {
           "type": "string",
@@ -185,6 +185,17 @@
           "default": "",
           "description": "Path relatif workspace ke file API workflow JSON ComfyUI untuk video. Kosong menonaktifkan pembuatan video.",
           "markdownDescription": "Path relatif workspace ke file API workflow JSON ComfyUI untuk video. Workflow harus mendukung penanda `{{prompt}}`, `{{negative_prompt}}`, `{{seed}}`, `{{width}}`, `{{height}}`, `{{duration}}`, dan/atau `{{fps}}`. Kosong menonaktifkan pembuatan video."
+        },
+        "autoxai.media.audio.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Aktifkan adaptor ComfyUI untuk pembuatan lagu/audio."
+        },
+        "autoxai.media.audio.workflowPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path relatif workspace ke file API workflow JSON ComfyUI untuk audio. Kosong menonaktifkan pembuatan lagu.",
+          "markdownDescription": "Path relatif workspace ke file API workflow JSON ComfyUI untuk audio. Workflow harus mendukung penanda `{{prompt}}`, `{{negative_prompt}}`, `{{seed}}`, `{{duration}}`, `{{sample_rate}}`, `{{steps}}`, dan/atau `{{cfg}}`. Kosong menonaktifkan pembuatan lagu."
         }
       }
     }

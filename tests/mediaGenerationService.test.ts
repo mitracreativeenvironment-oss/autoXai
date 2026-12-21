@@ -59,6 +59,26 @@ class FakeVideoProvider implements MediaProvider {
   }
 }
 
+class FakeAudioProvider implements MediaProvider {
+  public readonly id = 'fake-audio';
+  public readonly capabilities: MediaKind[] = ['audio'];
+
+  public async isReady(): Promise<boolean> {
+    return true;
+  }
+
+  public async generate(
+    job: MediaJobContext,
+    _options: MediaGenerateOptions,
+  ): Promise<MediaArtifact> {
+    return {
+      fileName: 'final.mp3',
+      mimeType: 'audio/mpeg',
+      bytes: Buffer.from(`fake-audio:${job.prompt}`),
+    };
+  }
+}
+
 function workspaceUri(parts: string[]): vscode.Uri {
   return vscode.Uri.joinPath(vscode.Uri.file('/workspace'), ...parts);
 }
@@ -153,6 +173,42 @@ describe('media generation service', () => {
       workspaceUri(result.jobRelativeDir.split('/').concat(['final.mp4'])),
     );
     assert.equal(finalBytes.length, Buffer.byteLength(`fake-video:iklan 5 detik untuk produk lokal`));
+  });
+
+  it('writes the final audio and marks the manifest succeeded', async () => {
+    const service = new MediaGenerationService(
+      new MediaOutputService(),
+      [new FakeAudioProvider()],
+    );
+    const result = await service.generate({
+      kind: 'audio',
+      prompt: 'tema lagu pengantar IKN 30 detik',
+    });
+
+    assert.equal(result.generated, true);
+    assert.equal(result.status, 'succeeded');
+    assert.equal(result.providerId, 'fake-audio');
+    assert.match(result.outputPath ?? '', /\/final\.mp3$/);
+
+    const manifest = JSON.parse(
+      Buffer.from(
+        await vscode.workspace.fs.readFile(
+          workspaceUri(result.jobRelativeDir.split('/').concat(['manifest.json'])),
+        ),
+      ).toString('utf8'),
+    );
+    assert.equal(manifest.status, 'succeeded');
+    assert.equal(manifest.provider, 'fake-audio');
+    assert.equal(manifest.outputs?.[0]?.path, 'final.mp3');
+    assert.equal(
+      manifest.outputs?.[0]?.bytes,
+      Buffer.byteLength('fake-audio:tema lagu pengantar IKN 30 detik'),
+    );
+
+    const finalBytes = await vscode.workspace.fs.readFile(
+      workspaceUri(result.jobRelativeDir.split('/').concat(['final.mp3'])),
+    );
+    assert.equal(finalBytes.length, Buffer.byteLength('fake-audio:tema lagu pengantar IKN 30 detik'));
   });
 
   it('fails without writing a final file when the provider is unavailable', async () => {

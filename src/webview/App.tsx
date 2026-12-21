@@ -10,6 +10,9 @@ import type {
   AppTab,
   HostToWebviewMessage,
   ProvidersSnapshotPayload,
+  AudioBackendStatus,
+  AudioGenerateRequest,
+  AudioJobPayload,
   VideoBackendStatus,
   VideoGenerateRequest,
   VideoJobPayload,
@@ -26,6 +29,7 @@ import { GitHubTab } from './GitHubTab';
 import { MemoryTab } from './MemoryTab';
 import { ProvidersTab } from './ProvidersTab';
 import { SkillsTab } from './SkillsTab';
+import { AudioTab } from './AudioTab';
 import { VideoTab } from './VideoTab';
 
 const vscode = acquireVsCodeApi();
@@ -37,6 +41,7 @@ function postToHost(message: WebviewToHostMessage): void {
 const NAV_TABS: Array<{ id: AppTab; label: string }> = [
   { id: 'chat', label: 'Chat' },
   { id: 'video', label: 'Video' },
+  { id: 'audio', label: 'Audio' },
   { id: 'providers', label: 'Providers' },
   { id: 'memory', label: 'Memory' },
   { id: 'skills', label: 'Skills' },
@@ -91,6 +96,25 @@ export function App() {
     null,
   );
   const [videoPreview, setVideoPreview] = useState<{
+    jobId: string;
+    src: string;
+    fileName: string;
+    mimeType: string;
+  } | null>(null);
+  const [audioJobs, setAudioJobs] = useState<AudioJobPayload[]>([]);
+  const [audioBackend, setAudioBackend] = useState<AudioBackendStatus>({
+    available: false,
+    providerId: null,
+    message: 'Memuat status backend audio...',
+  });
+  const [audioNotice, setAudioNotice] = useState<{
+    level: 'info' | 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [pendingAudioPrompt, setPendingAudioPrompt] = useState<string | null>(
+    null,
+  );
+  const [audioPreview, setAudioPreview] = useState<{
     jobId: string;
     src: string;
     fileName: string;
@@ -231,6 +255,55 @@ export function App() {
         case 'video:notice':
           setVideoNotice({ level: msg.level, message: msg.message });
           return;
+        case 'audio:prompt':
+          setPendingAudioPrompt(msg.prompt);
+          setActiveTab('audio');
+          vscode.setState({ activeTab: 'audio' });
+          return;
+        case 'audio:jobs':
+          setAudioJobs(msg.payload.jobs);
+          setAudioBackend(msg.payload.backend);
+          return;
+        case 'audio:progress':
+          setAudioJobs((prev) =>
+            prev.map((job) =>
+              job.id === msg.jobId
+                ? {
+                    ...job,
+                    note: msg.message,
+                    updatedAt: new Date().toISOString(),
+                  }
+                : job,
+            ),
+          );
+          return;
+        case 'audio:result':
+          setAudioNotice({
+            level:
+              msg.job.status === 'succeeded'
+                ? 'success'
+                : msg.job.status === 'failed'
+                  ? 'error'
+                  : 'info',
+            message:
+              msg.job.status === 'succeeded'
+                ? `Audio selesai: ${msg.job.outputPath ?? msg.job.jobRelativeDir}`
+                : msg.job.error ??
+                  msg.job.note ??
+                  `Job audio berstatus ${msg.job.status}.`,
+          });
+          return;
+        case 'audio:previewResult':
+          setAudioPreview({
+            jobId: msg.jobId,
+            src: msg.src,
+            fileName: msg.fileName,
+            mimeType: msg.mimeType,
+          });
+          return;
+        case 'audio:notice':
+          setAudioNotice({ level: msg.level, message: msg.message });
+          return;
         case 'memory:snapshot':
           setMemorySnapshot(msg.payload);
           return;
@@ -343,6 +416,8 @@ export function App() {
       postToHost({ type: 'chat:load' });
     } else if (tab === 'video') {
       postToHost({ type: 'video:load' });
+    } else if (tab === 'audio') {
+      postToHost({ type: 'audio:load' });
     } else if (tab === 'memory') {
       postToHost({ type: 'memory:load' });
     } else if (tab === 'skills') {
@@ -393,6 +468,38 @@ export function App() {
 
   const handleConsumePendingVideoPrompt = useCallback(() => {
     setPendingVideoPrompt(null);
+  }, []);
+  const handleLoadAudioJobs = useCallback(() => {
+    postToHost({ type: 'audio:load' });
+  }, []);
+
+  const handleGenerateAudio = useCallback((input: AudioGenerateRequest) => {
+    postToHost({ type: 'audio:generate', input });
+  }, []);
+
+  const handleCancelAudio = useCallback((jobId: string) => {
+    postToHost({ type: 'audio:cancel', jobId });
+  }, []);
+
+  const handleOpenAudioJob = useCallback((job: AudioJobPayload) => {
+    postToHost({ type: 'audio:open', jobId: job.id });
+  }, []);
+
+  const handleOpenAudioFolder = useCallback((job: AudioJobPayload) => {
+    postToHost({ type: 'audio:openFolder', jobId: job.id });
+  }, []);
+
+  const handlePreviewAudio = useCallback((job: AudioJobPayload) => {
+    setAudioPreview(null);
+    postToHost({ type: 'audio:preview', jobId: job.id });
+  }, []);
+
+  const handleAudioFromChat = useCallback(() => {
+    postToHost({ type: 'audio:fromChat' });
+  }, []);
+
+  const handleConsumePendingAudioPrompt = useCallback(() => {
+    setPendingAudioPrompt(null);
   }, []);
 
   const handleTestSaved = useCallback((id: string) => {
@@ -517,6 +624,23 @@ export function App() {
             onPreview={handlePreviewVideo}
             onFromChat={handleFromChat}
             onConsumePendingVideoPrompt={handleConsumePendingVideoPrompt}
+          />
+        ) : activeTab === 'audio' ? (
+          <AudioTab
+            jobs={audioJobs}
+            backend={audioBackend}
+            preview={audioPreview}
+            notice={audioNotice}
+            pendingAudioPrompt={pendingAudioPrompt}
+            onDismissNotice={() => setAudioNotice(null)}
+            onLoadJobs={handleLoadAudioJobs}
+            onGenerate={handleGenerateAudio}
+            onCancel={handleCancelAudio}
+            onOpenJob={handleOpenAudioJob}
+            onOpenFolder={handleOpenAudioFolder}
+            onPreview={handlePreviewAudio}
+            onFromChat={handleAudioFromChat}
+            onConsumePendingAudioPrompt={handleConsumePendingAudioPrompt}
           />
         ) : activeTab === 'memory' ? (
           <MemoryTab

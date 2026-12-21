@@ -3,7 +3,7 @@
 **autoXai** adalah ekstensi Visual Studio Code untuk penggunaan pribadi/internal yang menggabungkan **manajemen otomatis API AI**, **AI Chat multimodal**, **Multi-Agent Orchestrator**, **Smart Memory & internal scan proyek**, **240+ Skill AI**, **Backup terenkripsi (`.axbk`)**, serta **koneksi GitHub berbasis Deploy Key**.
 
 <!-- AUTOXAI_STATUS:START -->
-> **Versi / Tag Terbaru:** [`v1.5.4`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.4) · **Paket Rilis:** `autoxai-1.5.4.vsix`
+> **Versi / Tag Terbaru:** [`v1.6.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.0) · **Paket Rilis:** `autoxai-1.6.0.vsix`
 > Detail arsitektur, roadmap, dan pembagian tugas ada di [doc/PLANNING.md](./doc/PLANNING.md) & [doc/PEMBAGIAN_TUGAS.md](./doc/PEMBAGIAN_TUGAS.md).
 <!-- AUTOXAI_STATUS:END -->
 
@@ -67,24 +67,33 @@
 - Folder output relatif workspace, default `autoXai-outputs/YYYY-MM-DD/...`, dikonfigurasi lewat **`autoxai.outputDir`**.
 - Setiap job memakai `manifest.json` dan `request.txt`; path final yang diharapkan `final.png`, `final.mp4`, atau `final.mp3`. Untuk video ComfyUI, nama final mengikuti ekstensi output provider (mis. `final.mp4`, `final.webm`, `final.mov`, atau `final.mkv`).
 - Penyiapan memakai API file system VS Code (`vscode.workspace.fs`), bukan terminal, sehingga otomatis mengikuti Workspace Trust, workspace aktif, dan izin file system yang ada. Jika ditolak, pesan error ditampilkan dan tidak ada fallback ke lokasi lain.
-- Adapter ComfyUI untuk gambar memakai `autoxai.media.comfyui.checkpoint`; adapter video memakai workflow API JSON pada **`autoxai.media.video.workflowPath`**. Workflow video dapat memakai penanda `{{prompt}}`, `{{negative_prompt}}`, `{{seed}}`, `{{width}}`, `{{height}}`, `{{duration}}`, dan/atau `{{fps}}`.
+- Adapter ComfyUI untuk gambar memakai `autoxai.media.comfyui.checkpoint`; adapter video memakai workflow API JSON pada **`autoxai.media.video.workflowPath`**, dan adapter lagu/audio memakai **`autoxai.media.audio.workflowPath`**. Workflow video dapat memakai penanda `{{prompt}}`, `{{negative_prompt}}`, `{{seed}}`, `{{width}}`, `{{height}}`, `{{duration}}`, dan/atau `{{fps}}`; workflow audio dapat memakai `{{prompt}}`, `{{negative_prompt}}`, `{{seed}}`, `{{duration}}`, `{{sample_rate}}`, `{{steps}}`, dan/atau `{{cfg}}`.
 - Model teks seperti LM Studio tidak bisa menghasilkan gambar/video/audio oleh sendirinya. Jika belum ada backend yang mendukung kemampuan tersebut, job tetap tercatat dengan status `blocked_no_backend` dan folder job disimpan.
 
-### 9. Video Studio (Tab Video)
-- **Prompt dari Chat atau prompt video langsung**: tab mengambil pesan chat terbaru yang meminta video, atau menerima prompt manual.
-- **Preview/player native** untuk hasil video (`<video>` dengan kontrol native), plus tombol **Buka Video** dan **Buka Folder** untuk job yang sudah selesai.
-- **Histori job video** (status, prompt, path output, ukuran, error/note) dan pembaruan otomatis saat ada job berjalan.
-- **Pengaturan dasar**: durasi, FPS, resolusi, seed, dan negative prompt; generasi ditahan bila backend video belum tersedia.
-- **Cancel** yang dikirim ke provider/backend, dengan status ditinjau ulang setelah permintaan cancel.
-- Fitur ini adalah *preview/control/history*, bukan timeline editor penuh; panel webview berjalan di dalam sidebar VS Code dan jalur preview memakai `vscode.asWebviewUri`.
-- Jalur preview memakai `localResourceRoots` workspace, sehingga file video di workspace bisa ditampilkan tanpa mempublikasikan folder workspace.
+### 9. Media Studio (Tab Video & Tab Audio)
+- **Prompt dari Chat atau prompt langsung**: tab mengambil pesan chat terbaru yang meminta media, atau menerima prompt manual. Chat mendukung `/video`, `/lagu`, `/song`, `/audio`, serta kata kunci seperti "buatkan video" dan "nyanyi lagu".
+- **Tab Video**: preview/player native hasil video (`<video>`), tombol **Buka Video**/**Buka Folder**, histori job (status, prompt, path output, ukuran, error/note), durasi/FPS/resolusi/seed/negative prompt, dan cancel.
+- **Tab Audio (Lagu/Music)**: preview native `<audio>` untuk hasil MP3/WAV/FLAC/OGG/M4A, tombol **Buka Audio**/**Buka Folder**, histori job, durasi/sample rate/steps/CFG/seed/negative prompt, dan cancel.
+- **Histori job** untuk keduanya memakai pipeline `manifest.json` + `request.txt` yang sama dengan gambar, sehingga output konsisten di `autoXai-outputs/YYYY-MM-DD/...`.
+- **Cancel** dikirim ke provider/backend; status ditinjau ulang setelah permintaan cancel.
+- Generasi ditahan bila backend jenis media belum tersedia; job tetap tercatat dengan status `blocked_no_backend` dan tidak membuat file final.
+- Fitur ini adalah *preview/control/history*, bukan timeline editor penuh; panel webview berjalan di dalam sidebar VS Code dan jalur preview memakai `vscode.asWebviewUri` plus `localResourceRoots` workspace.
+- Jalur preview tidak mempublikasikan folder workspace; file di dalam workspace cukup dipakai oleh webview.
 
 #### Pengaturan Video
 - `autoxai.media.video.enabled` — aktif/nonaktifkan adaptor video ComfyUI.
 - `autoxai.media.video.workflowPath` — path relatif workspace ke file API workflow JSON ComfyUI. Jika kosong, tab Video akan menunjukkan status `blocked_no_backend` dan job tetap tercatat, tetapi file final tidak dibuat.
-- `autoxai.media.comfyui.baseUrl` dan `autoxai.media.comfyui.enabled` mengatur koneksi/aktivasi server ComfyUI yang dipakai gambar dan video.
-- Workflow video harus mendukung penanda di atas. Jika placeholder tidak terpakai, nilai yang bersangkutan tetap tidak diganti; pastikan node dalam workflow menerima parameter yang relevan.
+- `autoxai.media.comfyui.baseUrl` dan `autoxai.media.comfyui.enabled` mengatur koneksi/aktivasi server ComfyUI yang dipakai gambar, video, dan audio.
 
+#### Pengaturan Audio / Lagu
+- `autoxai.media.audio.enabled` — aktif/nonaktifkan adaptor audio ComfyUI.
+- `autoxai.media.audio.workflowPath` — path relatif workspace ke file API workflow JSON ComfyUI untuk audio. Jika kosong, tab Audio akan menunjukkan status `blocked_no_backend` dan job tetap tercatat, tetapi file final tidak dibuat.
+- Workflow audio harus mendukung penanda di atas (umumnya `{{prompt}}`, `{{negative_prompt}}`, `{{seed}}`, `{{duration}}`, `{{sample_rate}}`, `{{steps}}`, dan/atau `{{cfg}}`). Jika placeholder tidak terpakai, nilai yang bersangkutan tetap tidak diganti; pastikan node dalam workflow menerima parameter yang relevan.
+- File output audio dinamakan berdasarkan ekstensi ComfyUI: `final.mp3`, `final.wav`, `final.flac`, `final.ogg`, atau `final.m4a`.
+
+#### Catatan Fitur
+- Tab Audio adalah fitur pembuatan lagu/musik instrumental sesuai workflow ComfyUI. Penulisan lirik hanya teks di chat; autoXai tidak menjamin generated audio memuat lirik kecuali workflow ComfyUI memang dirancang untuk itu.
+- Untuk hasil yang lebih kaya (instrumen, BPM, genre), sesuaikan prompt dan workflow ComfyUI; UI menyediakan kontrol dasar, bukan pencarian/penyuntingan korpus musik.
 ---
 
 ## 📦 Instalasi & Uninstall (`.vsix`)
@@ -95,14 +104,14 @@
 
 <!-- AUTOXAI_INSTALL:START -->
 ### Instal melalui VS Code UI
-1. Unduh file `autoxai-1.5.4.vsix` dari [halaman Releases tag `v1.5.4`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.4).
+1. Unduh file `autoxai-1.6.0.vsix` dari [halaman Releases tag `v1.6.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.0).
 2. Buka **Extensions** di VS Code (`Ctrl+Shift+X`).
 3. Klik menu `...` (kanan atas panel Extensions) → **Install from VSIX...**.
-4. Pilih file `autoxai-1.5.4.vsix`.
+4. Pilih file `autoxai-1.6.0.vsix`.
 
 ### Instal / Update melalui Terminal (CLI)
 ```bash
-code --install-extension autoxai-1.5.4.vsix --force
+code --install-extension autoxai-1.6.0.vsix --force
 ```
 <!-- AUTOXAI_INSTALL:END -->
 
@@ -122,7 +131,7 @@ code --install-extension autoxai-1.5.4.vsix --force
 <!-- AUTOXAI_RELEASES:START -->
 | Tag / Release | Tanggal | Paket `.vsix` | Ringkasan |
 | --- | --- | --- | --- |
-| [`v1.5.4`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.4) *(terbaru)* | - | `autoxai-1.5.4.vsix` | Lihat CHANGELOG.md |
+| [`v1.6.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.0) *(terbaru)* | 2026-12-21 | `autoxai-1.6.0.vsix` | Tab Audio / Musik (`AudioTab.tsx`, `ComfyUiAudioProvider`, pipeline media existing), ComfyUI audio adapter |
 | [`v1.5.3`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.3) | 2026-12-21 | `autoxai-1.5.3.vsix` | Lihat CHANGELOG.md |
 | [`v1.5.2`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.2) | 2026-12-21 | `autoxai-1.5.2.vsix` | Auto-detect yang lebih lengkap (`src/config/autoDetect.ts`), Orkestra memakai model spesifik (`src/agents/orchestrator.ts`) |
 | [`v1.5.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.1) | 2026-12-19 | `autoxai-1.5.1.vsix` | Tombol `Aktifkan Semua` & `Nonaktifkan Semua` di Tab Skills (`SkillsTab.tsx`, `SkillManager.setAllActive()`), Smart Prompt Budget Guard (`selectRelevantSkillsForPrompt()`) |
@@ -141,7 +150,7 @@ code --install-extension autoxai-1.5.4.vsix --force
 
 ```bash
 npm install
-npm test         # 43 unit test otomatis (node:test + esbuild)
+npm test         # 70 unit test otomatis (node:test + esbuild)
 npm run sync:readme  # sinkronkan versi, tag, & tabel release di README.md
 npm run verify   # typecheck (extension + webview), eslint, test, build production
 npm run package  # sync README + verify + kemas file autoxai-X.Y.Z.vsix

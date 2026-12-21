@@ -83,6 +83,7 @@ const BASE_SYSTEM_PROMPT =
 export class ChatController {
   private activeAbort: AbortController | null = null;
   private videoRequestHandler?: (prompt: string) => void;
+  private audioRequestHandler?: (prompt: string) => void;
 
   constructor(
     public readonly store: ChatStore,
@@ -147,6 +148,26 @@ export class ChatController {
       });
       await callbacks.onSnapshot();
       this.videoRequestHandler(request.prompt);
+      return true;
+    }
+
+    if (request.kind === 'audio' && this.audioRequestHandler) {
+      const content =
+        'Prompt lagu sudah siap. Buka Tab Audio untuk meninjau prompt, menyesuaikan durasi/sample rate, lalu generate. Chat tidak menunggu proses audio.';
+      await this.store.updateMessage(sessionId, assistantMessageId, {
+        content,
+        streaming: false,
+        providerLabel: 'autoXai',
+        model: 'audio-tab',
+      });
+      await callbacks.onDone({
+        sessionId,
+        messageId: assistantMessageId,
+        providerLabel: 'autoXai',
+        model: 'audio-tab',
+      });
+      await callbacks.onSnapshot();
+      this.audioRequestHandler(request.prompt);
       return true;
     }
 
@@ -293,6 +314,12 @@ export class ChatController {
     handler: ((prompt: string) => void) | undefined,
   ): void {
     this.videoRequestHandler = handler;
+  }
+
+  public setAudioRequestHandler(
+    handler: ((prompt: string) => void) | undefined,
+  ): void {
+    this.audioRequestHandler = handler;
   }
 
   public async sendMessage(

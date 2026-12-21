@@ -45,6 +45,9 @@ import type { MediaOutputService } from '../chat/mediaOutputService';
 import type { MediaManifest } from '../chat/mediaOutput';
 import { detectMediaRequests } from '../chat/mediaRequest';
 import type {
+  AudioBackendStatus,
+  AudioJobPayload,
+  AudioJobsPayload,
   VideoBackendStatus,
   VideoJobPayload,
   VideoJobsPayload,
@@ -68,13 +71,33 @@ function toVideoJobPayload(manifest: MediaManifest): VideoJobPayload {
   };
 }
 
+function toAudioJobPayload(manifest: MediaManifest): AudioJobPayload {
+  const output = manifest.outputs?.[0];
+  return {
+    id: manifest.id,
+    jobRelativeDir: manifest.jobDir,
+    prompt: manifest.prompt,
+    createdAt: manifest.createdAt,
+    updatedAt: manifest.updatedAt,
+    status: manifest.status,
+    provider: manifest.provider,
+    outputPath: output?.path,
+    mimeType: output?.mimeType,
+    bytes: output?.bytes,
+    error: manifest.error,
+    note: manifest.note,
+  };
+}
+
 export class MainViewProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = 'autoxai.mainView';
 
   private view?: vscode.WebviewView;
   private pendingTab?: AppTab;
   private pendingVideoPrompt: string | null = null;
+  private pendingAudioPrompt: string | null = null;
   private readonly videoAborts = new Map<string, AbortController>();
+  private readonly audioAborts = new Map<string, AbortController>();
   private lastDetected: InternalDetectedCandidate[] = [];
 
   constructor(
@@ -109,6 +132,11 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
       this.pendingVideoPrompt = null;
       void this.postMessage({ type: 'video:prompt', prompt });
     }
+    if (this.pendingAudioPrompt) {
+      const prompt = this.pendingAudioPrompt;
+      this.pendingAudioPrompt = null;
+      void this.postMessage({ type: 'audio:prompt', prompt });
+    }
 
     const messageDisposable = webviewView.webview.onDidReceiveMessage(
       (message: WebviewToHostMessage) => {
@@ -121,6 +149,12 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
     });
 
     const configDisposable = vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration('autoxai.media.video')) {
+        void this.pushVideoSnapshot();
+      }
+      if (event.affectsConfiguration('autoxai.media.audio')) {
+        void this.pushAudioSnapshot();
+      }
       if (event.affectsConfiguration('autoxai')) {
         void this.pushStatus();
       }
@@ -180,7 +214,7 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
   public async pushVideoSnapshot(): Promise<void> {
     try {
       const manifests = await this.mediaOutputService.listJobs('video', 20);
-      const backend = await this.mediaGenerationService.getBackendStatus();
+      const backend = await this.mediaGenerationService.getBackendStatus('video');
       const payload: VideoJobsPayload = {
         jobs: manifests.map(toVideoJobPayload),
         backend,
@@ -196,6 +230,38 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
         }`,
       };
       await this.postMessage({ type: 'video:jobs', payload: { jobs: [], backend } });
+    }
+  }
+
+  public async pushAudioSnapshot(): Promise<void> {
+    try {
+      const manifests = await this.mediaOutputService.listJobs('audio', 20);
+      const backend = await this.mediaGenerationService.getBackendStatus('audio');
+      const payload: AudioJobsPayload = {
+        jobs: manifests.map(toAudioJobPayload),
+        backend,
+      };
+      await this.postMessage({ type: 'audio:jobs', payload });
+      return;
+    } catch (err) {
+      const backend: AudioBackendStatus = {
+        available: false,
+        providerId: null,
+        message: `Gagal membaca riwayat audio: ${
+          err instanceof Error ? err.message : 'kesalahan tidak diketahui'
+        }`,
+      };
+      await this.postMessage({ type: 'audio:jobs', payload: { jobs: [], backend } });
+    }
+  }
+
+  public async openAudioPrompt(prompt: string): Promise<void> {
+    this.pendingAudioPrompt = prompt;
+    this.pendingTab = 'audio';
+    await vscode.commands.executeCommand(`${MainViewProvider.viewType}.focus`);
+    if (this.view) {
+      await this.postMessage({ type: 'audio:prompt', prompt });
+      this.pendingTab = undefined;
     }
   }
 
@@ -263,6 +329,7 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
         await this.pushSkillsSnapshot();
         await this.pushGitHubSnapshot();
         await this.pushVideoSnapshot();
+        await this.pushAudioSnapshot();
         if (message.type === 'ready' && this.pendingTab) {
           await this.postMessage({ type: 'navigateTab', tab: this.pendingTab });
           this.pendingTab = undefined;
@@ -420,6 +487,10 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
         await this.pushVideoSnapshot();
         return;
       }
+      case 'audio:load': {
+        await this.pushAudioSnapshot();
+        return;
+      }
       case 'video:generate': {
         const controller = new AbortController();
         let currentJobId = '';
@@ -465,6 +536,149 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
           });
           await this.pushVideoSnapshot();
         }
+        return;
+      }
+      case 'audio:generate': {
+        const controller = new AbortController();
+        let currentJobId = '';
+        try {
+          const handle = await this.mediaGenerationService.start(
+            { kind: 'audio', prompt: message.input.prompt },
+            {
+              durationSeconds: message.input.durationSeconds,
+              sampleRate: message.input.sampleRate,
+              seed: message.input.seed,
+              steps: message.input.steps,
+              cfg: message.input.cfg,
+              timeoutMs: 300000,
+              negativePrompt: message.input.negativePrompt,
+            },
+            controller.signal,
+            (_result) => {
+              if (currentJobId) {
+                this.audioAborts.delete(currentJobId);
+              }
+              void this.pushAudioSnapshot();
+            },
+          );
+          currentJobId = handle.jobId;
+          this.audioAborts.set(handle.jobId, controller);
+          await this.pushAudioSnapshot();
+          if (handle.status !== 'running') {
+            await this.postMessage({
+              type: 'audio:notice',
+              level: 'error',
+              message: handle.message,
+            });
+          }
+        } catch (err) {
+          this.audioAborts.delete(currentJobId);
+          await this.postMessage({
+            type: 'audio:notice',
+            level: 'error',
+            message:
+              err instanceof Error ? err.message : 'Gagal memulai audio.',
+          });
+          await this.pushAudioSnapshot();
+        }
+        return;
+      }
+      case 'audio:cancel': {
+        const controller = this.audioAborts.get(message.jobId);
+        if (!controller) {
+          await this.postMessage({
+            type: 'audio:notice',
+            level: 'info',
+            message:
+              'Job tidak aktif atau sudah selesai; tidak ada yang perlu dibatalkan.',
+          });
+          return;
+        }
+        controller.abort();
+        await this.postMessage({
+          type: 'audio:notice',
+          level: 'info',
+          message:
+            'Permintaan cancel dikirim. Job berhenti bila provider/backend mendukung; tunggu statusnya berubah.',
+        });
+        await this.pushAudioSnapshot();
+        return;
+      }
+      case 'audio:open': {
+        await this.openAudioJob(message.jobId, false);
+        return;
+      }
+      case 'audio:openFolder': {
+        await this.openAudioJob(message.jobId, true);
+        return;
+      }
+      case 'audio:preview': {
+        const manifest = await this.findAudioManifest(message.jobId);
+        const output = manifest?.outputs?.[0];
+        if (!manifest || !output) {
+          await this.postMessage({
+            type: 'audio:notice',
+            level: 'error',
+            message: 'Job audio ini belum punya file output.',
+          });
+          return;
+        }
+        const folder = vscode.workspace.workspaceFolders?.[0];
+        if (!folder) {
+          await this.postMessage({
+            type: 'audio:notice',
+            level: 'error',
+            message: 'Belum ada workspace folder untuk pratinjau audio.',
+          });
+          return;
+        }
+        const webview = this.view;
+        if (!webview) {
+          return;
+        }
+        const uri = vscode.Uri.joinPath(
+          folder.uri,
+          ...manifest.jobDir.split('/'),
+          ...output.path.split('/'),
+        );
+        const src = webview.webview.asWebviewUri(uri).toString();
+        await this.postMessage({
+          type: 'audio:previewResult',
+          jobId: message.jobId,
+          src,
+          fileName: output.path,
+          mimeType: output.mimeType,
+        });
+        return;
+      }
+      case 'audio:fromChat': {
+        const snapshot = this.chatController.store.getSnapshot(false);
+        const messages = snapshot.activeSession?.messages ?? [];
+        const latest = [...messages]
+          .reverse()
+          .find(
+            (message) =>
+              message.role === 'user' &&
+              detectMediaRequests(message.content).some(
+                (request) => request.kind === 'audio',
+              ),
+          );
+        if (!latest) {
+          await this.postMessage({
+            type: 'audio:notice',
+            level: 'error',
+            message:
+              'Belum ada pesan chat dengan permintaan audio. Kirim dulu permintaan audio di Chat, lalu coba lagi.',
+          });
+          return;
+        }
+        const request = detectMediaRequests(latest.content).find(
+          (item) => item.kind === 'audio',
+        );
+        if (!request) {
+          return;
+        }
+        await this.openAudioPrompt(request.prompt);
         return;
       }
       case 'video:cancel': {
@@ -1331,6 +1545,50 @@ export class MainViewProvider implements vscode.WebviewViewProvider {
     if (!folder) {
       await this.postMessage({
         type: 'video:notice',
+        level: 'error',
+        message: 'Belum ada workspace folder untuk membuka job.',
+      });
+      return;
+    }
+
+    const jobUri = vscode.Uri.joinPath(
+      folder.uri,
+      ...manifest.jobDir.split('/'),
+    );
+    if (openFolder) {
+      await vscode.commands.executeCommand('vscode.open', jobUri);
+      return;
+    }
+
+    const output = manifest.outputs?.[0];
+    const target = output
+      ? vscode.Uri.joinPath(jobUri, ...output.path.split('/'))
+      : jobUri;
+    await vscode.commands.executeCommand('vscode.open', target);
+  }
+
+  private async findAudioManifest(
+    jobId: string,
+  ): Promise<MediaManifest | undefined> {
+    const manifests = await this.mediaOutputService.listJobs('audio', 100);
+    return manifests.find((manifest) => manifest.id === jobId);
+  }
+
+  private async openAudioJob(jobId: string, openFolder: boolean): Promise<void> {
+    const manifest = await this.findAudioManifest(jobId);
+    if (!manifest) {
+      await this.postMessage({
+        type: 'audio:notice',
+        level: 'error',
+        message: 'Job audio tidak ditemukan.',
+      });
+      return;
+    }
+
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder) {
+      await this.postMessage({
+        type: 'audio:notice',
         level: 'error',
         message: 'Belum ada workspace folder untuk membuka job.',
       });

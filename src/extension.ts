@@ -84,6 +84,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   chatController.setVideoRequestHandler((prompt) => {
     void mainViewProvider.openVideoPrompt(prompt);
   });
+  chatController.setAudioRequestHandler((prompt) => {
+    void mainViewProvider.openAudioPrompt(prompt);
+  });
 
   const refreshAll = () => {
     syncStatusBar(statusBar, configManager, failoverManager);

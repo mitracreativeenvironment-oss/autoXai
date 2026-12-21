@@ -39,20 +39,28 @@ export class MediaGenerationService {
     this.defaultOptions = { ...DEFAULT_OPTIONS, ...options };
   }
 
-  public async getBackendStatus(): Promise<{
+  public async getBackendStatus(
+    kind: MediaJobContext['kind'] = 'video',
+  ): Promise<{
     available: boolean;
     providerId: string | null;
     message: string;
   }> {
     const provider = this.providers.find((item) =>
-      item.capabilities.includes('video'),
+      item.capabilities.includes(kind),
     );
     if (!provider) {
+      const label = mediaLabel(kind);
+      const setting =
+        kind === 'image'
+          ? 'autoxai.media.comfyui.checkpoint'
+          : kind === 'video'
+            ? 'autoXai.media.video.workflowPath'
+            : 'autoXai.media.audio.workflowPath';
       return {
         available: false,
         providerId: null,
-        message:
-          'Belum ada backend video yang dikonfigurasi. Isi workflow ComfyUI video di Settings autoXai.media.video.workflowPath.',
+        message: `Belum ada backend ${label} yang dikonfigurasi. Isi workflow ComfyUI di Settings ${setting}.`,
       };
     }
 
@@ -76,7 +84,7 @@ export class MediaGenerationService {
   }
 
   public async start(
-    params: { kind: 'video'; prompt: string },
+    params: { kind: MediaJobContext['kind']; prompt: string },
     options: Partial<MediaGenerateOptions> = {},
     signal?: AbortSignal,
     onSettled?: (result: MediaGenerateResult) => void,
@@ -85,17 +93,17 @@ export class MediaGenerationService {
       ...this.defaultOptions,
       ...options,
     };
+    const label = mediaLabel(params.kind);
     const job = await this.output.createJob({
-      kind: 'video',
+      kind: params.kind,
       prompt: params.prompt,
     });
     const provider = this.providers.find((item) =>
-      item.capabilities.includes('video'),
+      item.capabilities.includes(params.kind),
     );
 
     if (!provider) {
-      const message =
-        'Belum ada backend video yang dikonfigurasi. Folder job disimpan, tetapi file final belum dibuat.';
+      const message = `Belum ada backend ${label} yang dikonfigurasi. Folder job disimpan, tetapi file final belum dibuat.`;
       await this.output.markBlocked(job, message);
       return {
         jobRelativeDir: job.jobRelativeDir,
@@ -105,14 +113,14 @@ export class MediaGenerationService {
       };
     }
 
-    await this.output.markRunning(job, 'Menyiapkan video...');
+    await this.output.markRunning(job, `Menyiapkan ${label}...`);
     void this.runJob(job, provider, mergedOptions, signal)
       .then((result) => {
         onSettled?.(result);
       })
       .catch(async (err) => {
         const message =
-          err instanceof Error ? err.message : 'Gagal menghasilkan video.';
+          err instanceof Error ? err.message : `Gagal menghasilkan ${label}.`;
         await this.output.markFailed(job, message);
         onSettled?.({
           jobRelativeDir: job.jobRelativeDir,
@@ -126,7 +134,7 @@ export class MediaGenerationService {
       jobRelativeDir: job.jobRelativeDir,
       jobId: job.manifest.id,
       status: 'running',
-      message: 'Video sedang diproses.',
+      message: `${label} sedang diproses.`,
     };
   }
 

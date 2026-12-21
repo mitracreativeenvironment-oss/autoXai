@@ -4,6 +4,17 @@ Semua perubahan penting pada **autoXai** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran versi menggunakan [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-21
+
+### Added
+- **Tab Audio / Musik (`AudioTab.tsx`, `ComfyUiAudioProvider`, pipeline media existing)**: prompt dari Chat (`/lagu`, `/song`, `/audio`) atau prompt manual; preview `<audio>` native; histori job; durasi, sample rate, steps, CFG, seed, dan negative prompt; cancel; tombol Buka Audio/Buka Folder.
+- **ComfyUI audio adapter**: placeholder `{{prompt}}`, `{{negative_prompt}}`, `{{seed}}`, `{{duration}}`, `{{sample_rate}}`, `{{steps}}`, dan `{{cfg}}`; polling `/history`, download `/view`, dan penamaan output `final.mp3`/`final.wav`/`final.flac`/`final.ogg`/`final.m4a`. Workflow diaktifkan lewat `autoxai.media.audio.enabled` + `autoxai.media.audio.workflowPath`.
+- **Perluasan pipeline media**: `MediaGenerationService` kini menerima `audio` secara generik dengan status/ pesan yang benar; `MediaGenerateOptions` mendukung `sampleRate`; `ChatController` memandu ke Tab Audio; `App`/`MainViewProvider` memproses `audio:load/generate/cancel/open/openFolder/preview/fromChat`.
+- **Unit test**: `tests/comfyUiAudioProvider.test.ts` (placeholder + download MP3) dan kasus audio di `tests/mediaGenerationService.test.ts`; total **70/70 lulus**.
+
+### Changed
+- README diperbarui dengan Tab Audio/Music, pengaturan ComfyUI audio, dan catatan batasan lirik; versi extension naik ke 1.6.0.
+
 ## [1.5.3] - 2026-12-21
 
 ### Added
