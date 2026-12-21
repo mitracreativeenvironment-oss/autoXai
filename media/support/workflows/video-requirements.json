@@ -1,0 +1,34 @@
+{
+  "_autoxai": {
+    "kind": "video",
+    "fileType": "requirements-blueprint",
+    "readyToRun": false,
+    "note": "Ini blueprint kebutuhan workflow video, bukan workflow ComfyUI siap pakai. Salin/ketik kebutuhan ini saat membuat atau menyesuaikan workflow Anda di ComfyUI, lalu ekspor sebagai API JSON."
+  },
+  "requiredNodeClasses": [
+    "node latent video/imagery yang sesuai model",
+    "node sampler video/imagery (ergo model/kustom yang dipakai)",
+    "node decode/video (mis. VAEDecode atau VAEDecodeTiled)",
+    "node simpan video (mis. SaveVideo/SaveAnimatedWEBM)"
+  ],
+  "requiredModels": [
+    "model video/imagery yang benar-benar ada di ComfyUI",
+    "VAE/encoder yang dibutuhkan model tersebut"
+  ],
+  "placeholders": [
+    "{{prompt}}",
+    "{{negative_prompt}}",
+    "{{seed}}",
+    "{{width}}",
+    "{{height}}",
+    "{{duration}}",
+    "{{fps}}"
+  ],
+  "outputExtensions": [
+    ".mp4",
+    ".webm",
+    ".mov",
+    ".mkv"
+  ],
+  "warning": "Workflow video bergantung pada model dan custom node. Jika class node atau model tidak ada, ComfyUI akan menolak workflow. Jangan dipakai langsung sebagai path workflow sampai graph-nya lengkap."
+}

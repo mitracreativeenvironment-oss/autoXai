@@ -1,0 +1,35 @@
+{
+  "_autoxai": {
+    "kind": "audio",
+    "fileType": "requirements-blueprint",
+    "readyToRun": false,
+    "note": "Ini blueprint kebutuhan workflow audio, bukan workflow ComfyUI siap pakai. Salin/ketik kebutuhan ini saat membuat atau menyesuaikan workflow Anda di ComfyUI, lalu ekspor sebagai API JSON."
+  },
+  "requiredNodeClasses": [
+    "node pembuat latent audio (mis. EmptyLatentAudio)",
+    "node sampler audio (ergo model/kustom yang dipakai)",
+    "node decode audio (mis. VAEDecodeAudio)",
+    "node simpan audio (mis. SaveAudioAdvanced/SaveAudio)"
+  ],
+  "requiredModels": [
+    "model audio/music yang benar-benar ada di ComfyUI",
+    "CLIP/TEKS atau encoder yang dibutuhkan model tersebut"
+  ],
+  "placeholders": [
+    "{{prompt}}",
+    "{{negative_prompt}}",
+    "{{seed}}",
+    "{{duration}}",
+    "{{sample_rate}}",
+    "{{steps}}",
+    "{{cfg}}"
+  ],
+  "outputExtensions": [
+    ".mp3",
+    ".wav",
+    ".flac",
+    ".ogg",
+    ".m4a"
+  ],
+  "warning": "Workflow audio bergantung pada model dan custom node. Jika class node atau model tidak ada, ComfyUI akan menolak workflow. Jangan dipakai langsung sebagai path workflow sampai graph-nya lengkap."
+}

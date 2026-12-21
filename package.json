@@ -2,7 +2,7 @@
   "name": "autoxai",
   "displayName": "autoXai",
   "description": "Pengaturan otomatis API AI (CRUD + failover), AI Chat, Smart Memory (.autoxai/), Skill AI, dan koneksi GitHub berbasis Deploy Key.",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "publisher": "mitracreativeenvironment-oss",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
@@ -98,12 +98,22 @@
         "category": "autoXai"
       },
       {
-        "command": "autoxai.restoreData",
-        "title": "Restore Data (Encrypted .axbk)",
-        "category": "autoXai"
-      }
-    ],
-    "menus": {
+              "command": "autoxai.restoreData",
+              "title": "Restore Data (Encrypted .axbk)",
+              "category": "autoXai"
+            },
+            {
+              "command": "autoxai.openMediaSupport",
+              "title": "Open Media Support Pack",
+              "category": "autoXai"
+            },
+            {
+              "command": "autoxai.installMediaSupport",
+              "title": "Install/Refresh Media Support Pack",
+              "category": "autoXai"
+            }
+          ],
+          "menus": {
       "editor/context": [
         {
           "submenu": "autoxai.editorSubmenu",

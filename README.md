@@ -3,7 +3,7 @@
 **autoXai** adalah ekstensi Visual Studio Code untuk penggunaan pribadi/internal yang menggabungkan **manajemen otomatis API AI**, **AI Chat multimodal**, **Multi-Agent Orchestrator**, **Smart Memory & internal scan proyek**, **240+ Skill AI**, **Backup terenkripsi (`.axbk`)**, serta **koneksi GitHub berbasis Deploy Key**.
 
 <!-- AUTOXAI_STATUS:START -->
-> **Versi / Tag Terbaru:** [`v1.6.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.1) · **Paket Rilis:** `autoxai-1.6.1.vsix`
+> **Versi / Tag Terbaru:** [`v1.7.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.7.0) · **Paket Rilis:** `autoxai-1.7.0.vsix`
 > Detail arsitektur, roadmap, dan pembagian tugas ada di [doc/PLANNING.md](./doc/PLANNING.md) & [doc/PEMBAGIAN_TUGAS.md](./doc/PEMBAGIAN_TUGAS.md).
 <!-- AUTOXAI_STATUS:END -->
 
@@ -68,6 +68,7 @@
 - Setiap job memakai `manifest.json` dan `request.txt`; path final yang diharapkan `final.png`, `final.mp4`, atau `final.mp3`. Untuk video ComfyUI, nama final mengikuti ekstensi output provider (mis. `final.mp4`, `final.webm`, `final.mov`, atau `final.mkv`).
 - Penyiapan memakai API file system VS Code (`vscode.workspace.fs`), bukan terminal, sehingga otomatis mengikuti Workspace Trust, workspace aktif, dan izin file system yang ada. Jika ditolak, pesan error ditampilkan dan tidak ada fallback ke lokasi lain.
 - Adapter ComfyUI untuk gambar memakai `autoxai.media.comfyui.checkpoint`; adapter video memakai workflow API JSON pada **`autoxai.media.video.workflowPath`**, dan adapter lagu/audio memakai **`autoxai.media.audio.workflowPath`**. Workflow video dapat memakai penanda `{{prompt}}`, `{{negative_prompt}}`, `{{seed}}`, `{{width}}`, `{{height}}`, `{{duration}}`, dan/atau `{{fps}}`; workflow audio dapat memakai `{{prompt}}`, `{{negative_prompt}}`, `{{seed}}`, `{{duration}}`, `{{sample_rate}}`, `{{steps}}`, dan/atau `{{cfg}}`.
+- **Paket support media otomatis:** pada aktivasi pertama di folder workspace, autoXai menyalin file pendukung kecil ke `.autoxai/media-support/` (panduan, skrip `setup-media.ps1`, contoh workflow gambar, dan blueprint kebutuhan audio/video). Ini **bukan** menginstal ComfyUI, custom node, model AI, atau kredensial. Perintah manual: **autoXai: Open Media Support Pack** dan **autoXai: Install/Refresh Media Support Pack**. Workflow audio/video yang dipakai tetap harus dibuat/di-export oleh pengguna karena bergantung pada model dan custom node.
 - Model teks seperti LM Studio tidak bisa menghasilkan gambar/video/audio oleh sendirinya. Jika belum ada backend yang mendukung kemampuan tersebut, job tetap tercatat dengan status `blocked_no_backend` dan folder job disimpan.
 
 ### 9. Media Studio (Tab Video & Tab Audio)
@@ -104,14 +105,14 @@
 
 <!-- AUTOXAI_INSTALL:START -->
 ### Instal melalui VS Code UI
-1. Unduh file `autoxai-1.6.1.vsix` dari [halaman Releases tag `v1.6.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.1).
+1. Unduh file `autoxai-1.7.0.vsix` dari [halaman Releases tag `v1.7.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.7.0).
 2. Buka **Extensions** di VS Code (`Ctrl+Shift+X`).
 3. Klik menu `...` (kanan atas panel Extensions) → **Install from VSIX...**.
-4. Pilih file `autoxai-1.6.1.vsix`.
+4. Pilih file `autoxai-1.7.0.vsix`.
 
 ### Instal / Update melalui Terminal (CLI)
 ```bash
-code --install-extension autoxai-1.6.1.vsix --force
+code --install-extension autoxai-1.7.0.vsix --force
 ```
 <!-- AUTOXAI_INSTALL:END -->
 
@@ -131,7 +132,8 @@ code --install-extension autoxai-1.6.1.vsix --force
 <!-- AUTOXAI_RELEASES:START -->
 | Tag / Release | Tanggal | Paket `.vsix` | Ringkasan |
 | --- | --- | --- | --- |
-| [`v1.6.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.1) *(terbaru)* | 2026-12-21 | `autoxai-1.6.1.vsix` | Lihat CHANGELOG.md |
+| [`v1.7.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.7.0) *(terbaru)* | 2026-12-21 | `autoxai-1.7.0.vsix` | Paket support media otomatis (`src/media/mediaSupport.ts`, `media/support/`), Perintah manual |
+| [`v1.6.1`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.1) | 2026-12-21 | `autoxai-1.6.1.vsix` | Lihat CHANGELOG.md |
 | [`v1.6.0`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.6.0) | 2026-12-21 | `autoxai-1.6.0.vsix` | Tab Audio / Musik (`AudioTab.tsx`, `ComfyUiAudioProvider`, pipeline media existing), ComfyUI audio adapter |
 | [`v1.5.3`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.3) | 2026-12-21 | `autoxai-1.5.3.vsix` | Lihat CHANGELOG.md |
 | [`v1.5.2`](https://github.com/mitracreativeenvironment-oss/autoXai/releases/tag/v1.5.2) | 2026-12-21 | `autoxai-1.5.2.vsix` | Auto-detect yang lebih lengkap (`src/config/autoDetect.ts`), Orkestra memakai model spesifik (`src/agents/orchestrator.ts`) |

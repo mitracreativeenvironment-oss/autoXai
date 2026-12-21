@@ -4,6 +4,11 @@ import { BackupService } from './backup/backupService';
 import { ChatController } from './chat/chatController';
 import { ChatStore } from './chat/chatStore';
 import { MediaOutputService } from './chat/mediaOutputService';
+import {
+  installMediaSupportPack,
+  MEDIA_SUPPORT_PACK_VERSION,
+  openMediaSupportFolder,
+} from './media/mediaSupport';
 import { createMediaProviders } from './media/providerFactory';
 import { MediaGenerationService } from './media/mediaGenerationService';
 import { registerCommands } from './commands';
@@ -30,6 +35,39 @@ function syncStatusBar(
       ? `Uji terakhir: ${active.lastTest.ok ? 'Terhubung' : 'Gagal'} (${active.lastTest.latencyMs} ms)`
       : undefined,
   });
+}
+
+async function prepareMediaSupport(
+  context: vscode.ExtensionContext,
+): Promise<void> {
+  const key = 'mediaSupportPackVersion';
+  const installed = context.globalState.get<number>(key, 0);
+  if (installed >= MEDIA_SUPPORT_PACK_VERSION) {
+    return;
+  }
+
+  const result = await installMediaSupportPack(context);
+  if (!result.ok) {
+    if (!result.error?.includes('folder workspace')) {
+      void vscode.window.showWarningMessage(
+        `autoXai: Paket support media belum disiapkan: ${result.error}`,
+      );
+    }
+    return;
+  }
+
+  await context.globalState.update(key, MEDIA_SUPPORT_PACK_VERSION);
+  if (result.copied.length === 0) {
+    return;
+  }
+
+  const action = await vscode.window.showInformationMessage(
+    `autoXai: Paket support media disiapkan di ${result.destination}.`,
+    'Buka Folder',
+  );
+  if (action === 'Buka Folder') {
+    await openMediaSupportFolder();
+  }
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
@@ -138,14 +176,72 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
 
   registerCommands(
-    context,
-    mainViewProvider,
-    configManager,
-    failoverManager,
-    workspaceScanner,
-    backupService,
-  );
-}
+      context,
+      mainViewProvider,
+      configManager,
+      failoverManager,
+      workspaceScanner,
+      backupService,
+    );
+
+    void prepareMediaSupport(context);
+
+    const openMediaSupport = vscode.commands.registerCommand(
+      'autoxai.openMediaSupport',
+      async () => {
+        let opened = await openMediaSupportFolder();
+        if (!opened) {
+          const result = await installMediaSupportPack(context);
+          if (!result.ok) {
+            void vscode.window.showErrorMessage(
+              `autoXai: Paket support media tidak dapat disiapkan: ${result.error}`,
+            );
+            return;
+          }
+          opened = await openMediaSupportFolder();
+        }
+        if (!opened) {
+          void vscode.window.showErrorMessage(
+            'autoXai: Buka satu folder workspace terlebih dahulu.',
+          );
+        }
+      },
+    );
+
+    const installMediaSupport = vscode.commands.registerCommand(
+      'autoxai.installMediaSupport',
+      async () => {
+        await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: 'autoXai: Menyiapkan paket support media...',
+          },
+          async () => {
+            const result = await installMediaSupportPack(context, { force: true });
+            if (!result.ok) {
+              void vscode.window.showErrorMessage(
+                `autoXai: Paket support media gagal disiapkan: ${result.error}`,
+              );
+              return;
+            }
+            await context.globalState.update(
+              'mediaSupportPackVersion',
+              MEDIA_SUPPORT_PACK_VERSION,
+            );
+            const action = await vscode.window.showInformationMessage(
+              `autoXai: Paket support media diperbarui (${result.copied.length} file disalin, ${result.skipped.length} dilewati).`,
+              'Buka Folder',
+            );
+            if (action === 'Buka Folder') {
+              await openMediaSupportFolder();
+            }
+          },
+        );
+      },
+    );
+
+    context.subscriptions.push(openMediaSupport, installMediaSupport);
+  }
 
 export function deactivate(): void {
   // Resource cleanup handled automatically via context.subscriptions

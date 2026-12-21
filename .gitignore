@@ -1,6 +1,7 @@
 node_modules/
 dist/
 *.vsix
+autoXai-outputs/
 .autoxai/memory/
 .DS_Store
 Thumbs.db

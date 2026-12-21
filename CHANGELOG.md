@@ -4,6 +4,17 @@ Semua perubahan penting pada **autoXai** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran versi menggunakan [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-21
+
+### Added
+- **Paket support media otomatis (`src/media/mediaSupport.ts`, `media/support/`):** pada aktivasi pertama di folder workspace, autoXai menyalin panduan, skrip `setup-media.ps1`, contoh workflow gambar API, dan blueprint kebutuhan audio/video ke `.autoxai/media-support/`. Proses ini hanya menyalin file pendukung kecil; tidak mengunduh/menginstal ComfyUI, custom node, model AI, atau kredensial.
+- **Perintah manual:** `autoxai.openMediaSupport` (Open Media Support Pack) dan `autoxai.installMediaSupport` (Install/Refresh Media Support Pack), keduanya terdaftar di `package.json`.
+- **Skrip pemeriksaan PowerShell:** memeriksa file support, JSON workflow/blueprint, dan koneksi `http://127.0.0.1:8188/system_stats` tanpa mengubah sistem.
+- **Unit test:** `tests/mediaSupport.test.ts` untuk salin file, preservasi file existing, dan refresh paksa; total **74/74 lulus**.
+
+### Changed
+- README diperbarui dengan penjelasan batas paket support media dan alasan ComfyUI/model tidak dipasang otomatis. Versi extension naik ke 1.7.0.
+
 ## [1.6.1] - 2026-12-21
 
 ### Fixed

@@ -118,8 +118,10 @@ module.exports = {
     showErrorMessage() {},
   },
   ThemeColor: class ThemeColor {
-    constructor(id) {
-      this.id = id;
-    }
-  },
-};
+      constructor(id) {
+        this.id = id;
+      }
+    },
+    __files: files,
+    __dirs: dirs,
+  };
