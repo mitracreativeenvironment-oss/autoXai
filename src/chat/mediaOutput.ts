@@ -27,7 +27,12 @@ export interface MediaManifest {
   createdAt: string;
   kind: MediaKind;
   prompt: string;
-  status: 'blocked_no_backend';
+  status:
+    | 'blocked_no_backend'
+    | 'running'
+    | 'succeeded'
+    | 'failed'
+    | 'canceled';
   jobDir: string;
   expectedOutputs: Array<{
     path: string;
@@ -35,6 +40,16 @@ export interface MediaManifest {
     note: string;
   }>;
   note: string;
+  generatedAt?: string;
+  updatedAt?: string;
+  provider?: string;
+  error?: string;
+  outputs?: Array<{
+    path: string;
+    mimeType: string;
+    bytes?: number;
+    note?: string;
+  }>;
 }
 
 function pad2(value: number): string {

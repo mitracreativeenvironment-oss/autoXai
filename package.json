@@ -2,7 +2,7 @@
   "name": "autoxai",
   "displayName": "autoXai",
   "description": "Pengaturan otomatis API AI (CRUD + failover), AI Chat, Smart Memory (.autoxai/), Skill AI, dan koneksi GitHub berbasis Deploy Key.",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "publisher": "mitracreativeenvironment-oss",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
@@ -159,6 +159,21 @@
           "default": "autoXai-outputs",
           "description": "Folder output relatif ke workspace untuk file gambar, video, dan lagu.",
           "markdownDescription": "Folder output relatif ke workspace untuk file gambar, video, dan lagu. Gunakan path relatif (mis. `output` atau `media/gambar`). autoXai tidak menulis di luar folder workspace dan tetap mengikuti Workspace Trust serta izin file system VS Code."
+        },
+        "autoxai.media.comfyui.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Aktifkan adaptor ComfyUI untuk pembuatan gambar."
+        },
+        "autoxai.media.comfyui.baseUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8188",
+          "description": "URL server ComfyUI. Default 127.0.0.1:8188."
+        },
+        "autoxai.media.comfyui.checkpoint": {
+          "type": "string",
+          "default": "",
+          "description": "Nama checkpoint ComfyUI, mis. sd_xl_base_1.0.safetensors. Kosong menonaktifkan pembuatan gambar."
         }
       }
     }

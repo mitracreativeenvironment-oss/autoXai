@@ -44,6 +44,8 @@ import {
   validateVideoFile,
 } from './videoHandler';
 
+import type { MediaGenerationService } from '../media/mediaGenerationService';
+
 export interface ChatStreamCallbacks {
   onSnapshot: () => Promise<void>;
   onDelta: (payload: {
@@ -89,6 +91,7 @@ export class ChatController {
     private readonly skillManager: SkillManager,
     private readonly orchestrator: MultiAgentOrchestrator,
     private readonly mediaOutputService?: MediaOutputService,
+    private readonly mediaGenerationService?: MediaGenerationService,
   ) {}
 
   public isGenerating(): boolean {
@@ -146,6 +149,65 @@ export class ChatController {
     }
 
     try {
+      const label =
+        request.kind === 'image'
+          ? 'gambar'
+          : request.kind === 'video'
+            ? 'video'
+            : 'lagu';
+
+      if (this.mediaGenerationService) {
+        const result = await this.mediaGenerationService.generate({
+          kind: request.kind,
+          prompt: request.prompt,
+        });
+
+        let content: string;
+        if (result.status === 'succeeded') {
+          content = [
+            `Media ${label} berhasil dibuat:`,
+            '',
+            `\`${result.outputPath ?? 'hasil media'}\``,
+            '',
+            `Backend: ${result.providerId ?? 'autoXai'}`,
+          ].join('\n');
+        } else if (result.status === 'blocked_no_backend') {
+          content = [
+            `Saya siapkan folder output untuk permintaan ${label}:`,
+            '',
+            `\`${result.jobRelativeDir}\``,
+            '',
+            `Namun belum ada backend ${label} yang dikonfigurasi, sehingga file final belum dibuat. Saya tidak mengklaim file sudah ada.`,
+          ].join('\n');
+        } else {
+          content = [
+            `Permintaan ${label} gagal diproses.`,
+            '',
+            result.message || 'Penyebab tidak diketahui.',
+          ].join('\n');
+        }
+
+        const model =
+          result.status === 'succeeded'
+            ? result.providerId ?? 'media-generator'
+            : 'media-output';
+
+        await this.store.updateMessage(sessionId, assistantMessageId, {
+          content,
+          streaming: false,
+          providerLabel: 'autoXai',
+          model,
+        });
+        await callbacks.onDone({
+          sessionId,
+          messageId: assistantMessageId,
+          providerLabel: 'autoXai',
+          model,
+        });
+        await callbacks.onSnapshot();
+        return true;
+      }
+
       const job = await this.mediaOutputService.createBlockedJob({
         kind: request.kind,
         prompt: request.prompt,
@@ -156,12 +218,6 @@ export class ChatController {
           : request.kind === 'video'
             ? '.mp4'
             : '.mp3';
-      const label =
-        request.kind === 'image'
-          ? 'gambar'
-          : request.kind === 'video'
-            ? 'video'
-            : 'lagu';
       const content = [
         `Saya siapkan folder output untuk permintaan ${label}:`,
         '',
@@ -169,7 +225,7 @@ export class ChatController {
         '',
         `Namun autoXai belum terhubung ke backend generasi ${label}, sehingga file final${extension} belum dibuat. Saya tidak mengklaim file sudah ada.`,
         'Setelah backend tersedia, job ini memakai folder tersebut. Sementara itu, saya bisa bantu menyusun prompt/rencana.',
-            ].join('\n');
+      ].join('\n');
 
       await this.store.updateMessage(sessionId, assistantMessageId, {
         content,

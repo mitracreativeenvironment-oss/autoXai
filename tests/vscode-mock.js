@@ -28,15 +28,20 @@ module.exports = {
     SymbolicLink: 4,
   },
   Uri: {
-    joinPath: (...parts) => {
-      const joined = parts
-        .map((part) => pathOf(part))
-        .join('/')
-        .replace(/\/+/g, '/');
-      return { scheme: 'file', path: joined, fsPath: joined };
+      joinPath: (...parts) => {
+        const joined = parts
+          .map((part) => pathOf(part))
+          .join('/')
+          .replace(/\/+/g, '/');
+        return { scheme: 'file', path: joined, fsPath: joined };
+      },
+      file: (path) => ({ scheme: 'file', path, fsPath: path }),
+      parse: (value) => {
+        const path = value.startsWith('/') ? value : `/${value}`;
+        return { scheme: 'file', path, fsPath: path };
+      },
     },
-  },
-  workspace: {
+    workspace: {
     workspaceFolders: [
       {
         uri: { scheme: 'file', path: '/workspace', fsPath: '/workspace' },

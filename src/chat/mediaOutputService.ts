@@ -1,11 +1,20 @@
 import * as vscode from 'vscode';
 import { posix } from 'node:path';
+import type { MediaArtifact } from '../media/mediaTypes';
 import type { MediaKind } from './mediaRequest';
 import {
   buildMediaManifest,
   planMediaJob,
   uniqueJobBaseName,
+  type MediaManifest,
 } from './mediaOutput';
+
+export interface MediaJob {
+  jobRelativeDir: string;
+  jobUri: vscode.Uri;
+  manifestUri: vscode.Uri;
+  manifest: MediaManifest;
+}
 
 export interface MediaJobResult {
   jobRelativeDir: string;
@@ -63,11 +72,11 @@ export class MediaOutputService {
     await vscode.workspace.fs.writeFile(uri, bytes);
   }
 
-  public async createBlockedJob(params: {
+  public async createJob(params: {
     kind: MediaKind;
     prompt: string;
     requestId?: string;
-  }): Promise<MediaJobResult> {
+  }): Promise<MediaJob> {
     const folder = await this.resolveRootFolder();
     const rootName =
       vscode.workspace.getConfiguration('autoxai').get<string>(
@@ -123,7 +132,101 @@ export class MediaOutputService {
       ].join('\n'),
     );
 
-    return { jobRelativeDir, jobUri, manifestUri };
+    return { jobRelativeDir, jobUri, manifestUri, manifest };
+  }
+
+  public async createBlockedJob(params: {
+    kind: MediaKind;
+    prompt: string;
+    requestId?: string;
+  }): Promise<MediaJobResult> {
+    const job = await this.createJob(params);
+    return {
+      jobRelativeDir: job.jobRelativeDir,
+      jobUri: job.jobUri,
+      manifestUri: job.manifestUri,
+    };
+  }
+
+  public async readManifest(jobUri: vscode.Uri): Promise<MediaManifest> {
+    const bytes = await vscode.workspace.fs.readFile(jobUri);
+    return JSON.parse(Buffer.from(bytes).toString('utf8')) as MediaManifest;
+  }
+
+  public async writeManifest(
+    jobUri: vscode.Uri,
+    manifest: MediaManifest,
+  ): Promise<void> {
+    await vscode.workspace.fs.writeFile(
+      jobUri,
+      Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8'),
+    );
+  }
+
+  public async writeArtifact(
+    job: MediaJob,
+    artifact: MediaArtifact,
+  ): Promise<string> {
+    const fileName = posix.basename(artifact.fileName) || 'final.png';
+    const targetUri = vscode.Uri.joinPath(job.jobUri, fileName);
+    await vscode.workspace.fs.writeFile(targetUri, artifact.bytes);
+    const stat = await vscode.workspace.fs.stat(targetUri);
+    if (stat.type !== vscode.FileType.File || stat.size <= 0) {
+      throw new Error(`File output ${fileName} tidak valid atau kosong.`);
+    }
+    return fileName;
+  }
+
+  public async markSucceeded(
+    job: MediaJob,
+    artifact: MediaArtifact,
+    providerId: string,
+  ): Promise<void> {
+    const manifest = await this.readManifest(job.manifestUri);
+    const now = new Date().toISOString();
+    const updated: MediaManifest = {
+      ...manifest,
+      status: 'succeeded',
+      generatedAt: now,
+      updatedAt: now,
+      provider: providerId,
+      error: undefined,
+      outputs: [
+        {
+          path: artifact.fileName,
+          mimeType: artifact.mimeType,
+          bytes: artifact.bytes.length,
+          note: 'File final berhasil ditulis dan diverifikasi.',
+        },
+      ],
+    };
+    await this.writeManifest(job.manifestUri, updated);
+    job.manifest = updated;
+  }
+
+  public async markFailed(job: MediaJob, message: string): Promise<void> {
+    const manifest = await this.readManifest(job.manifestUri);
+    const updated: MediaManifest = {
+      ...manifest,
+      status: 'failed',
+      updatedAt: new Date().toISOString(),
+      error: message,
+    };
+    await this.writeManifest(job.manifestUri, updated);
+    job.manifest = updated;
+  }
+
+  public async markBlocked(job: MediaJob, message: string): Promise<void> {
+    const manifest = await this.readManifest(job.manifestUri);
+    const updated: MediaManifest = {
+      ...manifest,
+      status: 'blocked_no_backend',
+      updatedAt: new Date().toISOString(),
+      note: message,
+      error: undefined,
+    };
+    await this.writeManifest(job.manifestUri, updated);
+    job.manifest = updated;
   }
 
   public async openJob(jobUri: vscode.Uri): Promise<void> {
