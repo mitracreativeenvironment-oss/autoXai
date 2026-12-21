@@ -11,9 +11,18 @@ import { fetchUrlReferences } from '../context/urlReader';
 import type { TaskMemoryStore } from '../memory/taskMemoryStore';
 import type { ModelFailoverManager } from '../providers/failoverManager';
 import { detectRouteRequirement } from '../providers/modelRouter';
+import {
+  resolveChatTarget,
+  selectChatModelForProvider,
+} from '../providers/modelSelector';
 import { getProviderAdapter } from '../providers/registry';
 import { isAbortError } from '../providers/streamHelpers';
-import { toAdapterProfile, type LlmImagePart, type LlmMessage, type LlmVideoPart } from '../providers/types';
+import {
+  toAdapterProfile,
+  type LlmImagePart,
+  type LlmMessage,
+  type LlmVideoPart,
+} from '../providers/types';
 import type {
   AgentStepTrace,
   ChatImageAttachment,
@@ -53,8 +62,15 @@ export interface ChatStreamCallbacks {
     error?: string;
     cancelled?: boolean;
   }) => Promise<void>;
-  onNotice?: (level: 'info' | 'success' | 'error', message: string) => Promise<void>;
-  onAgentTrace?: (sessionId: string, messageId: string, trace: AgentStepTrace[]) => Promise<void>;
+  onNotice?: (
+    level: 'info' | 'success' | 'error',
+    message: string,
+  ) => Promise<void>;
+  onAgentTrace?: (
+    sessionId: string,
+    messageId: string,
+    trace: AgentStepTrace[],
+  ) => Promise<void>;
 }
 
 const BASE_SYSTEM_PROMPT =
@@ -127,11 +143,17 @@ export class ChatController {
     }
 
     const trimmedInput = rawContent.trim();
-    if (!trimmedInput && validatedImages.length === 0 && validatedVideos.length === 0) {
+    if (
+      !trimmedInput &&
+      validatedImages.length === 0 &&
+      validatedVideos.length === 0
+    ) {
       return;
     }
 
-    const enabledProvidersPrecheck = this.configManager.list().filter((p) => p.enabled);
+    const enabledProvidersPrecheck = this.configManager
+      .list()
+      .filter((p) => p.enabled);
     const hasVideoProvider = enabledProvidersPrecheck.some((p) =>
       p.capabilities.includes('video'),
     );
@@ -141,7 +163,9 @@ export class ChatController {
     let useFfmpegFallback = false;
 
     if (validatedVideos.length > 0 && !hasVideoProvider) {
-      const ffmpegAvailable = hasVisionProvider ? await isFfmpegAvailable() : false;
+      const ffmpegAvailable = hasVisionProvider
+        ? await isFfmpegAvailable()
+        : false;
       if (!hasVisionProvider || !ffmpegAvailable) {
         await callbacks.onNotice?.(
           'error',
@@ -176,7 +200,9 @@ export class ChatController {
       content = teamRemainder || '/ui-review';
     }
 
-    const skillCmdMatch = trimmedInput.match(/^\/skill\s+(\S+)(?:\s+([\s\S]*))?$/i);
+    const skillCmdMatch = trimmedInput.match(
+      /^\/skill\s+(\S+)(?:\s+([\s\S]*))?$/i,
+    );
     if (skillCmdMatch) {
       const targetName = skillCmdMatch[1];
       const remainder = (skillCmdMatch[2] ?? '').trim();
@@ -208,7 +234,8 @@ export class ChatController {
     const quickMatch = resolveQuickAction(content);
     const effectiveIncludeFullFile = Boolean(quickMatch);
     const editorCtx = getActiveEditorContext({
-      includeFullFileIfNoSelection: includeSelection && effectiveIncludeFullFile,
+      includeFullFileIfNoSelection:
+        includeSelection && effectiveIncludeFullFile,
     });
 
     if (includeSelection && editorCtx?.isSensitive) {
@@ -218,12 +245,14 @@ export class ChatController {
       );
     }
 
-    const { files: mentionedFiles, warnings: mentionWarnings } = await resolveFileMentions(content);
+    const { files: mentionedFiles, warnings: mentionWarnings } =
+      await resolveFileMentions(content);
     if (mentionWarnings.length > 0) {
       await callbacks.onNotice?.('info', mentionWarnings.join(' '));
     }
 
-    const { refs: urlRefs, warnings: urlWarnings } = await fetchUrlReferences(content);
+    const { refs: urlRefs, warnings: urlWarnings } =
+      await fetchUrlReferences(content);
     if (urlWarnings.length > 0) {
       await callbacks.onNotice?.('info', urlWarnings.join(' '));
     }
@@ -236,7 +265,9 @@ export class ChatController {
 
     const contextSections: string[] = [];
     if (includeSelection && editorCtx?.selectionText) {
-      const label = editorCtx.hasSelection ? 'Konteks seleksi' : 'Konteks file aktif';
+      const label = editorCtx.hasSelection
+        ? 'Konteks seleksi'
+        : 'Konteks file aktif';
       contextSections.push(
         `${label} (${editorCtx.fileName}):\n\`\`\`${editorCtx.languageId}\n${editorCtx.selectionText}\n\`\`\``,
       );
@@ -300,7 +331,9 @@ export class ChatController {
         systemParts.push(skillsPrompt);
       }
 
-      const enabledProviders = this.configManager.list().filter((p) => p.enabled);
+      const enabledProviders = this.configManager
+        .list()
+        .filter((p) => p.enabled);
       const hasVideos = validatedVideos.length > 0;
       const useMultiAgent =
         !hasVideos &&
@@ -318,7 +351,10 @@ export class ChatController {
           'info',
           'Analisis video dijalankan langsung pada rute video/vision kondisional (1 model).',
         );
-      } else if ((isTeamCommand || executionMode === 'multi-agent') && enabledProviders.length < 2) {
+      } else if (
+        (isTeamCommand || executionMode === 'multi-agent') &&
+        enabledProviders.length < 2
+      ) {
         await callbacks.onNotice?.(
           'info',
           'Mode Multi-Agent membutuhkan minimal 2 provider aktif — otomatis berjalan dengan 1 model.',
@@ -339,7 +375,11 @@ export class ChatController {
           signal: abortController.signal,
           onTrace: async (trace) => {
             finalAgentTrace = trace;
-            await callbacks.onAgentTrace?.(session.id, assistantMessageId, trace);
+            await callbacks.onAgentTrace?.(
+              session.id,
+              assistantMessageId,
+              trace,
+            );
           },
           onSynthChunk: async (chunk, providerLabel, model, switchedFrom) => {
             accumulated += chunk;
@@ -390,13 +430,26 @@ export class ChatController {
 
         const route = detectRouteRequirement({
           prompt: promptBody,
-          hasImages: validatedImages.length > 0 || extractedFrameImages.length > 0,
+          hasImages:
+            validatedImages.length > 0 || extractedFrameImages.length > 0,
           hasVideos: Boolean(currentTurnVideos && currentTurnVideos.length > 0),
           quickActionCommand: quickMatch?.action.command,
           hasCodeContext: Boolean(
-            (includeSelection && editorCtx?.selectionText) || mentionedFiles.length > 0,
+            (includeSelection && editorCtx?.selectionText) ||
+              mentionedFiles.length > 0,
           ),
         });
+
+        const chatTarget = resolveChatTarget({
+          providers: enabledProviders,
+          prompt: promptBody,
+          hasImages:
+            validatedImages.length > 0 || extractedFrameImages.length > 0,
+          hasVideos: Boolean(currentTurnVideos && currentTurnVideos.length > 0),
+        });
+        if (chatTarget) {
+          route.preferredProviderId = chatTarget.provider.id;
+        }
 
         const historyMessages: LlmMessage[] = [
           { role: 'system', content: systemParts.join('\n\n') },
@@ -428,7 +481,9 @@ export class ChatController {
                 content: m.content,
                 images: mergedImages.length > 0 ? mergedImages : undefined,
                 videos:
-                  isCurrentUserMsg && currentTurnVideos && currentTurnVideos.length > 0
+                  isCurrentUserMsg &&
+                  currentTurnVideos &&
+                  currentTurnVideos.length > 0
                     ? currentTurnVideos
                     : undefined,
               };
@@ -440,8 +495,12 @@ export class ChatController {
             const adapter = getProviderAdapter(provider.type);
             accumulated = '';
             let isFirstChunkOfAttempt = true;
-            usedProviderLabel = provider.label;
-            usedModel = provider.defaultModel || 'default';
+            usedProviderLabel = chatTarget?.provider.label ?? provider.label;
+            const model = selectChatModelForProvider(
+              provider,
+              chatTarget?.model,
+            );
+            usedModel = model;
             usedSwitchedFrom = ctx.switchedFrom;
 
             const streamResult = await adapter.streamChat(
@@ -459,7 +518,7 @@ export class ChatController {
                     chunk,
                     reset,
                     providerLabel: provider.label,
-                    model: provider.defaultModel || 'default',
+                    model,
                     switchedFrom: ctx.switchedFrom,
                   });
                 },
@@ -468,7 +527,11 @@ export class ChatController {
             );
             return streamResult;
           },
-          { signal: abortController.signal, route },
+          {
+            signal: abortController.signal,
+            route,
+            preferredModel: chatTarget?.model,
+          },
         );
 
         usedProviderLabel = outcome.provider.label;
@@ -508,7 +571,8 @@ export class ChatController {
     } catch (err) {
       this.activeAbort = null;
       const cancelled = isAbortError(err) || abortController.signal.aborted;
-      const errorMsg = err instanceof Error ? err.message : 'Gagal menghubungi AI provider.';
+      const errorMsg =
+        err instanceof Error ? err.message : 'Gagal menghubungi AI provider.';
 
       await this.store.updateMessage(session.id, assistantMessageId, {
         content: accumulated || '',

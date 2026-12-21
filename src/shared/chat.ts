@@ -5,6 +5,8 @@ export type ExecutionMode = 'single' | 'auto' | 'multi-agent';
 export type AgentRoleId =
   | 'architect'
   | 'research'
+  | 'creative'
+  | 'producer'
   | 'ui_ux'
   | 'motion'
   | 'frontend'
@@ -28,9 +30,16 @@ export interface AgentStepTrace {
   durationMs?: number;
 }
 
-export type AllowedImageMimeType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
+export type AllowedImageMimeType =
+  | 'image/png'
+  | 'image/jpeg'
+  | 'image/webp'
+  | 'image/gif';
 
-export type AllowedVideoMimeType = 'video/mp4' | 'video/webm' | 'video/quicktime';
+export type AllowedVideoMimeType =
+  | 'video/mp4'
+  | 'video/webm'
+  | 'video/quicktime';
 
 export interface ChatImageAttachment {
   id: string;

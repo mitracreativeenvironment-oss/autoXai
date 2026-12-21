@@ -1,6 +1,6 @@
 # autoXai — Catatan Pengembang
 
-> Versi **1.5.2** · 21 Desember 2026
+> Versi **1.5.3** · 21 Desember 2026
 >
 > Dokumen ini untuk pengembang dan kontributor. Isi fokus pada tiga hal: cara menambah
 > provider/model, cara orkestra memilih model, serta cara membangun dan merilis VSIX yang
@@ -40,8 +40,8 @@ Cara verifikasi cepat:
 
 ```bash
 npm run verify
-npm test          # 36 unit test
-npm run package   # membaut autoxai-1.5.2.vsix
+npm test          # 43 unit test
+npm run package   # membaut autoxai-1.5.3.vsix
 ```
 
 ---
@@ -351,14 +351,14 @@ npm run package
 - Cek isi/unzip:
 
 ```bash
-unzip -l autoxai-1.5.2.vsix | grep -E 'extension.js|webview.js|package.json|media/'
-unzip -t autoxai-1.5.2.vsix
+unzip -l autoxai-1.5.3.vsix | grep -E 'extension.js|webview.js|package.json|media/'
+unzip -t autoxai-1.5.3.vsix
 ```
 
 - Pasang lokal:
 
 ```bash
-code --install-extension autoxai-1.5.2.vsix --force
+code --install-extension autoxai-1.5.3.vsix --force
 ```
 
 atau VS Code → Extensions → `...` → **Install from VSIX...**. Untuk update, pakai `--force`

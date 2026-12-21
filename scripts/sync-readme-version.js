@@ -78,7 +78,7 @@ function main() {
   const summaries = readChangelogSummaries();
 
   const statusBlock = [
-    `> **Versi / Tag Terbaru:** [\`${tag}\`](${repoUrl}/releases/tag/${tag}) · **Paket Rilis:** \`${vsixName}\`  `,
+    `> **Versi / Tag Terbaru:** [\`${tag}\`](${repoUrl}/releases/tag/${tag}) · **Paket Rilis:** \`${vsixName}\``,
     '> Detail arsitektur, roadmap, dan pembagian tugas ada di [doc/PLANNING.md](./doc/PLANNING.md) & [doc/PEMBAGIAN_TUGAS.md](./doc/PEMBAGIAN_TUGAS.md).',
   ].join('\n');
 

@@ -40,10 +40,14 @@ export class ModelFailoverManager implements vscode.Disposable {
   }
 
   public getStats(): ProviderFailoverStats[] {
-    const raw = this.globalState?.get<Record<string, ProviderFailoverStats>>(STATS_STORAGE_KEY, {});
+    const raw = this.globalState?.get<Record<string, ProviderFailoverStats>>(
+      STATS_STORAGE_KEY,
+      {},
+    );
     const map = raw && typeof raw === 'object' ? raw : {};
     return Object.values(map).sort(
-      (a, b) => b.successCount + b.failureCount - (a.successCount + a.failureCount),
+      (a, b) =>
+        b.successCount + b.failureCount - (a.successCount + a.failureCount),
     );
   }
 
@@ -108,13 +112,19 @@ export class ModelFailoverManager implements vscode.Disposable {
     operation: (
       provider: ProviderProfile,
       apiKey: string | undefined,
-      context: { switched: boolean; switchedFrom?: string },
+      context: { switched: boolean; switchedFrom?: string; model?: string },
     ) => Promise<T>,
     options?: {
       signal?: AbortSignal;
       route?: RouteRequirement;
+      preferredModel?: string;
     },
-  ): Promise<{ result: T; provider: ProviderProfile; switched: boolean; switchedFrom?: string }> {
+  ): Promise<{
+    result: T;
+    provider: ProviderProfile;
+    switched: boolean;
+    switchedFrom?: string;
+  }> {
     const autoFailover = vscode.workspace
       .getConfiguration('autoxai')
       .get<boolean>('autoFailover', true);
@@ -148,7 +158,11 @@ export class ModelFailoverManager implements vscode.Disposable {
       const startedAt = Date.now();
 
       try {
-        const result = await operation(candidate, apiKey, { switched, switchedFrom });
+        const result = await operation(candidate, apiKey, {
+          switched,
+          switchedFrom,
+          model: options?.preferredModel,
+        });
         const latencyMs = Date.now() - startedAt;
         this.cooldowns.delete(candidate.id);
         this.fallbackActive = switched;
@@ -226,10 +240,9 @@ export class ModelFailoverManager implements vscode.Disposable {
     if (!this.globalState) {
       return;
     }
-    const existingAll = this.globalState.get<Record<string, ProviderFailoverStats>>(
-      STATS_STORAGE_KEY,
-      {},
-    );
+    const existingAll = this.globalState.get<
+      Record<string, ProviderFailoverStats>
+    >(STATS_STORAGE_KEY, {});
     const current: ProviderFailoverStats = existingAll[provider.id] ?? {
       providerId: provider.id,
       label: provider.label,
@@ -244,17 +257,20 @@ export class ModelFailoverManager implements vscode.Disposable {
     const successCount = current.successCount + (outcome.success ? 1 : 0);
     const failureCount = current.failureCount + (outcome.success ? 0 : 1);
     const totalLatencyMs =
-      current.totalLatencyMs + (outcome.success && outcome.latencyMs ? outcome.latencyMs : 0);
+      current.totalLatencyMs +
+      (outcome.success && outcome.latencyMs ? outcome.latencyMs : 0);
 
     existingAll[provider.id] = {
       ...current,
       label: provider.label,
       successCount,
       failureCount,
-      failoverOutCount: current.failoverOutCount + (outcome.failoverOut ? 1 : 0),
+      failoverOutCount:
+        current.failoverOutCount + (outcome.failoverOut ? 1 : 0),
       failoverInCount: current.failoverInCount + (outcome.failoverIn ? 1 : 0),
       totalLatencyMs,
-      avgLatencyMs: successCount > 0 ? Math.round(totalLatencyMs / successCount) : 0,
+      avgLatencyMs:
+        successCount > 0 ? Math.round(totalLatencyMs / successCount) : 0,
       lastUsedAt: new Date().toISOString(),
     };
 

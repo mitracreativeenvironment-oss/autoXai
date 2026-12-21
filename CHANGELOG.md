@@ -4,6 +4,17 @@ Semua perubahan penting pada **autoXai** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran versi menggunakan [Semantic Versioning](https://semver.org/).
 
+## [1.5.3] - 2026-12-21
+
+### Added
+- Chat Auto kini membaca provider/model aktif, menyaring model non-chat (image/audio/embedding), dan memilih model yang sesuai tugas.
+- Orkestra baru untuk prompt kreatif (lagu/lirik/konten) dengan peran **Kreatif & Lirik** dan **Produser & Produksi**.
+- Model selector dengan tes filter model dan pemilihan model chat untuk permintaan sederhana maupun kompleks.
+- Unit test: `tests/modelSelector.test.ts` dan kasus orkestra untuk prompt kreatif; total **43/43 lulus**.
+
+### Changed
+- Mode Auto di UI kini merujuk tugas kompleks atau kreatif, bukan hanya tugas kompleks.
+
 ## [1.5.2] - 2026-12-21
 
 ### Added

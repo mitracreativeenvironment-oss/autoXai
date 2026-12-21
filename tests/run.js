@@ -12,8 +12,9 @@ const testFiles = [
   'tests/backup.test.ts',
   'tests/routing.test.ts',
   'tests/orchestrator.test.ts',
-    'tests/autoDetect.test.ts',
-    'tests/video.test.ts',
+  'tests/modelSelector.test.ts',
+  'tests/autoDetect.test.ts',
+  'tests/video.test.ts',
   'tests/skillsPrompt.test.ts',
 ];
 
@@ -43,7 +44,9 @@ async function main() {
   );
 
   try {
-    execFileSync(process.execPath, ['--test', ...builtFiles], { stdio: 'inherit' });
+    execFileSync(process.execPath, ['--test', ...builtFiles], {
+      stdio: 'inherit',
+    });
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }

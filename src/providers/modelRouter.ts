@@ -4,6 +4,7 @@ export interface RouteRequirement {
   required: ProviderCapability[];
   preferred: ProviderCapability[];
   reason: string;
+  preferredProviderId?: string;
 }
 
 export function detectRouteRequirement(params: {
@@ -32,7 +33,10 @@ export function detectRouteRequirement(params: {
   if (cmd === '/ui-review') {
     preferred.push('vision', 'code');
     reasons.push('review tampilan UI');
-  } else if (cmd && ['/fix', '/refactor', '/test', '/doc', '/explain'].includes(cmd)) {
+  } else if (
+    cmd &&
+    ['/fix', '/refactor', '/test', '/doc', '/explain'].includes(cmd)
+  ) {
     preferred.push('code');
     reasons.push(`tugas ${cmd}`);
   } else if (params.hasCodeContext || /```|@\S+\.\w+/.test(params.prompt)) {
@@ -71,27 +75,38 @@ export function rankProvidersForRoute(
         `Tidak ada provider aktif yang mendukung kemampuan: ${requirement.required.join(', ')}. Aktifkan centang "${requirement.required.join('/')}" pada provider yang mendukung di tab Providers.`,
       );
     }
-    throw new Error('Belum ada provider AI yang aktif. Tambahkan provider di tab Providers.');
+    throw new Error(
+      'Belum ada provider AI yang aktif. Tambahkan provider di tab Providers.',
+    );
   }
 
-  const matchScore = (provider: ProviderProfile): number => {
+  const preferredProvider = requirement.preferredProviderId
+    ? orderedEnabledProviders.find(
+        (provider) => provider.id === requirement.preferredProviderId,
+      )
+    : undefined;
+  const rest = eligible.filter(
+    (provider) => provider.id !== preferredProvider?.id,
+  );
+
+  const rank = (
+    provider: ProviderProfile,
+  ): { provider: ProviderProfile; score: number } => {
     let score = 0;
     for (let i = 0; i < requirement.preferred.length; i += 1) {
       if (provider.capabilities.includes(requirement.preferred[i])) {
         score += requirement.preferred.length - i;
       }
     }
-    return score;
+    return { provider, score };
   };
 
-  // Stable sort preserving user's active/priority order on ties
-  return eligible
-    .map((provider, index) => ({ provider, index, score: matchScore(provider) }))
-    .sort((a, b) => {
-      if (b.score !== a.score) {
-        return b.score - a.score;
-      }
-      return a.index - b.index;
-    })
+  const rankedRest = rest
+    .map(rank)
+    .sort((a, b) => b.score - a.score)
     .map((item) => item.provider);
+
+  return preferredProvider && eligible.includes(preferredProvider)
+    ? [preferredProvider, ...rankedRest]
+    : rankedRest;
 }
