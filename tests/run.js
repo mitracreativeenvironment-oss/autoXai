@@ -25,7 +25,9 @@ const testFiles = [
   'tests/comfyUiVideoProvider.test.ts',
   'tests/comfyUiAudioProvider.test.ts',
     'tests/mediaSupport.test.ts',
-      'tests/audioTabRender.test.tsx',
+      'tests/comfyModelScanner.test.ts',
+      'tests/comfyUiInstaller.test.ts',
+        'tests/audioTabRender.test.tsx',
   ];
 
 const outDir = join(__dirname, '..', 'dist-test');

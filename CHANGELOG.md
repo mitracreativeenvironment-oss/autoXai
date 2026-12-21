@@ -4,6 +4,18 @@ Semua perubahan penting pada **autoXai** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dan penomoran versi menggunakan [Semantic Versioning](https://semver.org/).
 
+## [1.7.2] - 2026-12-21
+
+### Added
+- **Pemasangan ComfyUI otomatis:** saat aktivasi, autoXai memasang ComfyUI di `%USERPROFILE%\.autoxai\comfyui` lewat `scripts/install-comfyui.ps1` (idempoten, virtualenv, torch CUDA, requirements ComfyUI) bila belum ada dan `autoxai.media.comfyui.autoInstall` aktif. Kesalahan instalasi dijeda 6 jam agar tidak mengulang unduh besar.
+- **Pemeriksaan model otomatis:** scanner membaca `/system_stats`, `/models/checkpoints`, `/models/diffusion_models`, dan `/models/vae`, lalu mengklasifikasi gambar/video dan format (safetensors/gguf/ckpt), sekaligus mencocokkan dengan checkpoint yang dikonfigurasi atau kebutuhan video workflow.
+- **Notifikasi aksi:** bila konfigurasi gambar/video ada tetapi model cocok tidak ditemukan, muncul pilihan "Koneksikan model", "Unduh model", dan "Nanti", dengan pencegahan pengulangan untuk susunan model yang sama.
+- **Perintah baru:** Install/Update ComfyUI, Scan Model ComfyUI, dan Koneksikan Model Lokal ke ComfyUI (salin ke checkpoints atau diffusion_models).
+- Unit test scanner dan status instalasi; total **91/91 lulus**.
+
+### Changed
+- Deteksi otomatis tidak lagi sekadar "ComfyUI hidup": sekarang memastikan ada model yang benar-benar cocok untuk tugas dan checkpoint yang dipakai.
+
 ## [1.7.1] - 2026-12-21
 
 ### Fixed

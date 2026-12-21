@@ -2,7 +2,7 @@
   "name": "autoxai",
   "displayName": "autoXai",
   "description": "Pengaturan otomatis API AI (CRUD + failover), AI Chat, Smart Memory (.autoxai/), Skill AI, dan koneksi GitHub berbasis Deploy Key.",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "publisher": "mitracreativeenvironment-oss",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
@@ -108,11 +108,26 @@
               "category": "autoXai"
             },
             {
-              "command": "autoxai.installMediaSupport",
-              "title": "Install/Refresh Media Support Pack",
-              "category": "autoXai"
-            }
-          ],
+                          "command": "autoxai.installMediaSupport",
+                          "title": "Install/Refresh Media Support Pack",
+                          "category": "autoXai"
+                        },
+                        {
+                          "command": "autoxai.installComfyUI",
+                          "title": "Install/Update ComfyUI",
+                          "category": "autoXai"
+                        },
+                        {
+                          "command": "autoxai.scanComfyModels",
+                          "title": "Scan Model ComfyUI",
+                          "category": "autoXai"
+                        },
+                        {
+                          "command": "autoxai.linkComfyModel",
+                          "title": "Koneksikan Model Lokal ke ComfyUI",
+                          "category": "autoXai"
+                        }
+                      ],
           "menus": {
       "editor/context": [
         {
@@ -181,10 +196,15 @@
           "description": "URL server ComfyUI. Default 127.0.0.1:8188."
         },
         "autoxai.media.comfyui.checkpoint": {
-          "type": "string",
-          "default": "",
-          "description": "Nama checkpoint ComfyUI, mis. sd_xl_base_1.0.safetensors. Kosong menonaktifkan pembuatan gambar."
-        },
+                  "type": "string",
+                  "default": "",
+                  "description": "Nama checkpoint ComfyUI, mis. sd_xl_base_1.0.safetensors. Kosong menonaktifkan pembuatan gambar."
+                },
+                "autoxai.media.comfyui.autoInstall": {
+                  "type": "boolean",
+                  "default": true,
+                  "description": "Pasang ComfyUI otomatis di profil pengguna saat autoXai diaktifkan jika belum ada."
+                },
         "autoxai.media.video.enabled": {
           "type": "boolean",
           "default": true,

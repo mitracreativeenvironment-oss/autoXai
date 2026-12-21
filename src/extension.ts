@@ -10,6 +10,16 @@ import {
   MEDIA_SUPPORT_PACK_VERSION,
   openMediaSupportFolder,
 } from './media/mediaSupport';
+import {
+  defaultComfyRoot,
+  inspectComfyInstall,
+  installComfyUI as runComfyInstall,
+  readFailureAt,
+} from './media/comfyUiInstaller';
+import {
+  refreshComfyModelNotice,
+  registerComfyAdminCommands,
+} from './media/comfyAdmin';
 import { createMediaProviders } from './media/providerFactory';
 import { MediaGenerationService } from './media/mediaGenerationService';
 import { registerCommands } from './commands';
@@ -69,6 +79,58 @@ async function prepareMediaSupport(
   if (action === 'Buka Folder') {
     await openMediaSupportFolder();
   }
+}
+
+async function prepareComfyUI(
+  context: vscode.ExtensionContext,
+): Promise<void> {
+  const config = vscode.workspace.getConfiguration('autoxai.media.comfyui');
+  const root = defaultComfyRoot();
+  const baseUrl = config.get('baseUrl', 'http://127.0.0.1:8188');
+
+  if (!inspectComfyInstall(root).installed) {
+      if (!config.get('autoInstall', true)) {
+        return;
+      }
+      const failedAt = readFailureAt(root);
+      if (failedAt !== undefined && Date.now() - failedAt < 6 * 60 * 60 * 1000) {
+        return;
+      }
+
+    const scriptPath = vscode.Uri.joinPath(
+      context.extensionUri,
+      'scripts',
+      'install-comfyui.ps1',
+    ).fsPath;
+
+    const result = await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: 'autoXai: Menyiapkan ComfyUI...',
+        cancellable: false,
+      },
+      async (progress) =>
+        runComfyInstall({
+          scriptPath,
+          root,
+          onProgress: (stream) => {
+            const last = stream.trim().split('\n').filter(Boolean).pop();
+            if (last) {
+              progress.report({ message: last.slice(-120) });
+            }
+          },
+        }),
+    );
+
+    if (!result.ok) {
+      void vscode.window.showErrorMessage(
+        `autoXai: ComfyUI gagal terpasang. Lihat log: ${result.logPath}. Jalankan Command Palette: autoXai: Install/Update ComfyUI.`,
+      );
+      return;
+    }
+  }
+
+  await refreshComfyModelNotice(context, baseUrl);
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
@@ -186,6 +248,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     );
 
     void prepareMediaSupport(context);
+    void prepareComfyUI(context);
+
+    registerComfyAdminCommands(context, context.extensionUri);
 
     const openMediaSupport = vscode.commands.registerCommand(
           'autoxai.openMediaSupport',

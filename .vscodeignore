@@ -3,7 +3,7 @@
 .autoxai/**
 src/**
 tests/**
-scripts/**
+scripts/*.js
 dist-test/**
 node_modules/**
 media/*.psd
